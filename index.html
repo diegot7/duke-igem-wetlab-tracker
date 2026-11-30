@@ -137,14 +137,29 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
 .chk{display:flex;gap:9px;align-items:center;cursor:pointer}
 .chk input{width:16px;height:16px;accent-color:var(--duke)}
 
-/* dialog */
-dialog{border:0;border-radius:12px;padding:0;width:min(760px,calc(100vw - 32px));max-height:calc(100% - 32px);color:var(--ink);background:var(--paper);box-shadow:0 20px 60px rgba(1,33,105,.25)}
-dialog::backdrop{background:rgba(1,33,105,.35)}
-.dlg-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px 0}
-.dlg-head h2{font-size:24px}
-.dlg-body{padding:16px 22px;display:flex;flex-direction:column;gap:16px}
-.dlg-foot{display:flex;gap:8px;align-items:center;padding:14px 22px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper);flex-wrap:wrap}
+/* experiment popup */
+dialog{position:fixed;border:0;border-radius:12px;padding:0;margin:0;width:420px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);color:var(--ink);background:var(--paper);box-shadow:0 18px 48px rgba(1,33,105,.22);flex-direction:column;overflow:hidden}
+dialog[open]{display:flex}
+dialog>form{display:flex;flex-direction:column;flex:1;min-height:0;width:100%}
+dialog::backdrop{background:rgba(1,33,105,.18)}
+.dlg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 16px 0}
+.dlg-head h2{font-size:19px}
+.dlg-head .mono{display:block;margin-top:1px}
+.iconbtn{border:1px solid transparent;background:none;border-radius:6px;width:28px;height:28px;flex:none;cursor:pointer;color:var(--muted);font-size:14px;line-height:1}
+.iconbtn:hover{background:var(--wash);color:var(--duke)}
+.dlg-body{padding:13px 16px;display:flex;flex-direction:column;gap:13px;overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;scrollbar-gutter:stable}
+.dlg-body,.day{scrollbar-width:thin;scrollbar-color:#b9c2d6 transparent}
+.dlg-body::-webkit-scrollbar,.day::-webkit-scrollbar{width:11px}
+.dlg-body::-webkit-scrollbar-track,.day::-webkit-scrollbar-track{background:transparent}
+.dlg-body::-webkit-scrollbar-thumb,.day::-webkit-scrollbar-thumb{background:#b9c2d6;border-radius:6px;border:3px solid var(--paper)}
+.dlg-body::-webkit-scrollbar-thumb:hover,.day::-webkit-scrollbar-thumb:hover{background:#8d99b8}
+.dlg-foot{display:flex;gap:8px;align-items:center;padding:11px 16px;border-top:1px solid var(--line);background:var(--wash);flex:none}
 .dlg-foot .spacer{flex:1}
+.dlg-confirm{padding:13px 16px;border-top:1px solid var(--line);background:var(--wash);display:flex;flex-direction:column;gap:9px;flex:none}
+.dlg-confirm p{margin:0;font-weight:500}
+.err{margin:0;color:var(--danger);font-size:13px}
+@keyframes popin{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:no-preference){dialog[open]{animation:popin .12s ease-out}}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px;align-self:flex-start}
 .seg label{padding:6px 14px;border-radius:5px;cursor:pointer;font-weight:500;color:var(--muted)}
 .seg input{position:absolute;opacity:0;pointer-events:none}
@@ -156,7 +171,7 @@ dialog::backdrop{background:rgba(1,33,105,.35)}
 fieldset{border:1px solid var(--line);border-radius:8px;padding:12px 14px 14px;margin:0;min-width:0}
 legend{font-size:13px;font-weight:500;color:var(--duke);padding:0 6px}
 legend .mono{margin-left:6px}
-.cons-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cons-list{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
 .cons{display:flex;align-items:center;gap:8px}
 .cons span{font-family:var(--mono);font-size:12px;color:var(--muted);width:18px;text-align:right;flex:none}
 .tpl{display:flex;gap:8px;align-items:center}
@@ -297,7 +312,7 @@ legend .mono{margin-left:6px}
 <!-- EXPERIMENT FORM -->
 <dialog id="dlg" aria-labelledby="dlg-title">
   <form id="exp-form" novalidate>
-    <div class="dlg-head"><h2 id="dlg-title">Log experiment</h2><button class="btn small" type="button" data-act="close-dlg" aria-label="Close">Close</button></div>
+    <div class="dlg-head"><div style="flex:1;min-width:0"><h2 id="dlg-title">Log experiment</h2><span class="mono" id="dlg-date"></span></div><button class="iconbtn" type="button" data-act="close-dlg" aria-label="Close without saving">&#10005;</button></div>
     <div class="dlg-body">
       <div class="seg" role="radiogroup" aria-label="Entry type">
         <label><input type="radio" name="mode" id="m-done" value="done"><span>Log completed experiment</span></label>
@@ -328,13 +343,17 @@ legend .mono{margin-left:6px}
       </fieldset>
       <label class="f only-planned">Materials and prep <small>Reagents to order or thaw, cultures to start the day before, equipment to book</small><textarea id="f-materials" maxlength="4000"></textarea></label>
       <label class="f only-done">Results and initial analysis<textarea id="f-results" maxlength="20000" style="min-height:120px" placeholder="What happened? Gel bands, colony counts, readouts, what to repeat or change."></textarea></label>
+      <p class="err" id="f-err" role="alert" aria-live="polite" hidden></p>
       <div class="mono" id="f-stamp"></div>
     </div>
     <div class="dlg-foot">
       <button class="btn danger" type="button" id="f-delete" data-label="Delete">Delete</button>
       <span class="spacer"></span>
-      <button class="btn" type="button" data-act="close-dlg">Cancel</button>
       <button class="btn primary" type="submit" id="f-save">Save experiment</button>
+    </div>
+    <div class="dlg-confirm" id="dlg-confirm" hidden>
+      <p>Discard this experiment?</p>
+      <div class="row"><button class="btn small" type="button" data-act="dlg-keep">Keep editing</button><button class="btn small danger" type="button" data-act="dlg-discard">Discard</button></div>
     </div>
   </form>
 </dialog>
@@ -433,11 +452,12 @@ function renderCalendar(){
     const d=new Date(cur.y,cur.m,1-off+i), k=ymd(d), list=(by[k]||[]).slice().sort(sortExp);
     const cls='cell'+(d.getMonth()!==cur.m?' out':'')+(k===t?' today':'')+(k===sel?' sel':'');
     h+='<div class="'+cls+'" data-date="'+k+'" role="button" tabindex="0" aria-label="'+esc(fmtDay(k))+', '+list.length+' experiment'+(list.length===1?'':'s')+'"><span class="num">'+d.getDate()+'</span><div class="chips">';
-    list.slice(0,3).forEach(e=>{h+='<span class="chip '+(e.status==='done'?'done':'planned')+'" style="--c:'+projColor(e.projectId)+'" title="'+esc(e.title)+'">'+esc(e.title)+'</span>';});
+    list.slice(0,3).forEach(e=>{h+='<span class="chip '+(e.status==='done'?'done':'planned')+'" data-exp="'+esc(e.id)+'" style="--c:'+projColor(e.projectId)+'" title="'+esc(e.title)+'">'+esc(e.title)+'</span>';});
     if(list.length>3)h+='<span class="more">+'+(list.length-3)+' more</span>';
     h+='</div></div>';
   }
   setHTML($('#grid'),h);
+  if(dlg.open&&dlgCell&&!dlgCell.isConnected){dlgCell=$('.cell[data-date="'+sel+'"]');if(dlgCell)dlgCell.setAttribute('aria-expanded','true');}
   renderDay();
 }
 function sortExp(a,b){return (a.status==='done'?0:1)-(b.status==='done'?0:1)||str(a.createdAt).localeCompare(str(b.createdAt));}
@@ -466,16 +486,27 @@ function card(e){
 function renderDay(){
   const t=today(), future=sel>t, list=shown().filter(e=>e.date===sel).sort(sortExp);
   let h='<div class="mono">'+(sel===t?'Today':sel<t?'Past · '+parse(sel).getFullYear():'Upcoming · '+parse(sel).getFullYear())+'</div><h2>'+esc(fmtDay(sel))+'</h2><div class="day-actions">';
-  h+='<button class="btn primary" data-act="add">'+(future?'Schedule experiment':'Log experiment')+'</button></div>';
+  h+='</div>';
   h+=list.length?list.map(card).join(''):'<p class="empty">'+(future?'Nothing scheduled for this day yet.':'Nothing logged for this day yet. You can switch to scheduling inside the form.')+'</p>';
   setHTML($('#day'),h);
 }
-function pick(date){
-  sel=date;const d=parse(date);cur={y:d.getFullYear(),m:d.getMonth()};
+function pick(date,jump){
+  sel=date;
+  if(jump){const d=parse(date);cur={y:d.getFullYear(),m:d.getMonth()};}
   if(view()!=='calendar'){location.hash='calendar';}else renderCalendar();
 }
-$('#grid').addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c)return;pick(c.dataset.date);if(window.innerWidth<=1020)$('#day').scrollIntoView({block:'nearest'});});
-$('#grid').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('cell')){e.preventDefault();pick(e.target.dataset.date);const n=$('.cell.sel');if(n)n.focus();}});
+$('#grid').addEventListener('click',e=>{
+  const c=e.target.closest('.cell');if(!c)return;
+  const chip=e.target.closest('.chip');
+  pick(c.dataset.date);
+  const cell=$('.cell.sel')||c;
+  if(chip&&chip.dataset.exp)openForm({id:chip.dataset.exp,cell:cell});
+  else openForm({status:c.dataset.date>today()?'planned':'done',date:c.dataset.date,cell:cell});
+});
+$('#grid').addEventListener('keydown',e=>{
+  if((e.key!=='Enter'&&e.key!==' ')||!e.target.classList.contains('cell'))return;
+  e.preventDefault();const d=e.target.dataset.date;pick(d);openForm({status:d>today()?'planned':'done',date:d,cell:$('.cell.sel')});
+});
 const calm=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function goMonth(delta){
   const wrap=$('.grid-wrap'), grid=$('#grid'), d=new Date(cur.y,cur.m+delta,1);
@@ -496,8 +527,39 @@ $('#filters').addEventListener('change',e=>{if(e.target.id==='f-who'){fPerson=e.
 
 /* ---------- experiment form ---------- */
 const dlg=$('#dlg'), cons=$('#cons');
+let dlgCell=null;
+function placeDlg(){
+  const vw=window.innerWidth, vh=window.innerHeight, w=dlg.offsetWidth, h=dlg.offsetHeight, gap=8;
+  let left, top;
+  if(vw<=760||!dlgCell||!dlgCell.isConnected){left=(vw-w)/2;top=Math.max(16,(vh-h)/2);}
+  else{
+    const r=dlgCell.getBoundingClientRect();
+    left=Math.max(16,Math.min(r.left+r.width/2-w/2,vw-w-16));
+    top=r.bottom+gap;
+    if(top+h>vh-16)top=r.top-h-gap;
+    if(top<16)top=Math.max(16,(vh-h)/2);
+  }
+  dlg.style.left=Math.round(left)+'px';dlg.style.top=Math.round(top)+'px';
+}
+function dlgTryClose(){
+  if(!F.id&&$('#f-title').value.trim()&&$('#dlg-confirm').hidden){
+    $('#dlg-confirm').hidden=false;$('.dlg-foot').hidden=true;placeDlg();$('[data-act="dlg-keep"]').focus();return;
+  }
+  dlgClose();
+}
+function dlgClose(){
+  dlg.close();
+  document.querySelectorAll('.cell[aria-expanded]').forEach(c=>c.removeAttribute('aria-expanded'));
+  const c=dlgCell;dlgCell=null;
+  if(c&&c.isConnected)c.focus();
+}
+dlg.addEventListener('cancel',e=>{e.preventDefault();dlgTryClose();});
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlgTryClose();});
+window.addEventListener('resize',()=>{if(dlg.open)placeDlg();});
+
 function mode(){return $('#m-planned').checked?'planned':'done';}
 function applyMode(){
+  if(dlg.open)setTimeout(placeDlg,0);
   const dv=$('#f-date').value, fut=validDate(dv)&&dv>today();
   $('#m-done').disabled=fut;$('#mode-hint').hidden=!fut;
   if(fut)$('#m-planned').checked=true;
@@ -519,6 +581,7 @@ cons.addEventListener('input',()=>{const ins=[...cons.querySelectorAll('input')]
 
 function openForm(o){
   if(!needDb())return;
+  dlgCell=o.cell||null;
   const e=o.id?S.exps.find(x=>x.id===o.id):null;
   F={id:e?e.id:null};
   const st=o.status||(e?(e.status==='done'?'done':'planned'):'done');
@@ -539,21 +602,27 @@ function openForm(o){
   const tpl=S.docs.filter(d=>str(d.body).trim()&&(!e||d.id!=='exp-'+e.id)).sort((a,b)=>(a.kind==='protocol'?1:0)-(b.kind==='protocol'?1:0)||str(a.title).localeCompare(str(b.title)));
   $('#f-tpl').innerHTML='<option value="">'+(tpl.length?'Start from a saved doc or past protocol…':'No saved docs yet: write the protocol below')+'</option>'+tpl.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.title||'Untitled')+'</option>').join('');
   $('#people').innerHTML=allPeople().map(p=>'<option value="'+esc(p)+'">').join('');
+  $('#f-err').hidden=true;$('#dlg-confirm').hidden=true;$('.dlg-foot').hidden=false;
+  $('#dlg-date').textContent=fmtDay($('#f-date').value)+' '+$('#f-date').value.slice(0,4);
   $('#f-stamp').textContent=e?'Added '+fmtStamp(e.createdAt)+(e.updatedAt&&e.updatedAt!==e.createdAt?' · edited '+fmtStamp(e.updatedAt):''):'Time added is recorded automatically when you save.';
   const del=$('#f-delete');del.hidden=!e;delete del.dataset.armed;del.textContent='Delete';
   applyMode();
   if(!dlg.open)dlg.showModal();
+  placeDlg();
+  if(dlgCell)dlgCell.setAttribute('aria-expanded','true');
   (o.focus?$(o.focus):$('#f-title')).focus();
 }
 $('#m-done').onchange=$('#m-planned').onchange=applyMode;
-$('#f-date').addEventListener('change',applyMode);$('#f-date').addEventListener('input',applyMode);
+$('#f-date').addEventListener('change',()=>{applyMode();if(validDate($('#f-date').value))$('#dlg-date').textContent=fmtDay($('#f-date').value)+' '+$('#f-date').value.slice(0,4);});$('#f-date').addEventListener('input',applyMode);
 $('#f-project').addEventListener('change',()=>{const n=$('#f-project').value==='__new';$('#newproj-wrap').hidden=!n;if(n)$('#f-newproj').focus();});
 
 $('#exp-form').addEventListener('submit',async ev=>{
   ev.preventDefault();
   if(!needDb())return;
   const title=$('#f-title').value.trim(), date=$('#f-date').value;
-  if(!title){toast('Give the experiment a title.');$('#f-title').focus();return;}
+  const er=$('#f-err');
+  if(!title){er.textContent='Add a title so people know what this is.';er.hidden=false;placeDlg();$('#f-title').focus();return;}
+  er.hidden=true;
   if(!validDate(date)){toast('Pick a date.');$('#f-date').focus();return;}
   applyMode();
   const btn=$('#f-save');btn.disabled=true;
@@ -586,7 +655,7 @@ $('#exp-form').addEventListener('submit',async ev=>{
       else if(str(pd.body)!==body)await w(pref.update({body:body,updatedAt:now}));
     }else if(pd){await w(pref.delete());}
     if(status==='done'&&person&&!old){try{localStorage.setItem('wetlab-name',person);}catch(_){}}
-    dlg.close();
+    dlgClose();
     toast(old?'Changes saved.':status==='done'?'Experiment logged.':'Experiment scheduled.');
     pick(date);
   }finally{btn.disabled=false;}
@@ -595,7 +664,7 @@ $('#f-delete').addEventListener('click',async ev=>{
   if(!F.id||!arm(ev.currentTarget))return;
   if(!await w(db.doc('experiments/'+F.id).delete()))return;
   if(S.docs.some(d=>d.id==='exp-'+F.id))await w(db.doc('docs/exp-'+F.id).delete());
-  dlg.close();toast('Experiment deleted.');
+  dlgClose();toast('Experiment deleted.');
 });
 
 /* ---------- docs ---------- */
@@ -785,11 +854,12 @@ $('#x-go').addEventListener('click',exportPdf);
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act, id=b.dataset.id;
-  if(a==='add')openForm({status:sel>today()?'planned':'done',date:sel});
-  else if(a==='edit')openForm({id:id});
+  if(a==='edit')openForm({id:id});
   else if(a==='results')openForm({id:id,status:'done',focus:'#f-results'});
-  else if(a==='close-dlg')dlg.close();
-  else if(a==='goto')pick(b.dataset.date);
+  else if(a==='close-dlg')dlgTryClose();
+  else if(a==='dlg-discard')dlgClose();
+  else if(a==='dlg-keep'){$('#dlg-confirm').hidden=true;$('.dlg-foot').hidden=false;placeDlg();$('#f-title').focus();}
+  else if(a==='goto')pick(b.dataset.date,true);
   else if(a==='open-doc')openDoc(id);
   else if(a==='new-doc'){if(needDb()){openDoc('new');const t=$('#d-title');if(t)t.focus();}}
   else if(a==='save-doc')saveDoc();
