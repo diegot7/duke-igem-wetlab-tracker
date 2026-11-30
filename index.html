@@ -470,8 +470,9 @@ function renderDay(){
   h+=list.length?list.map(card).join(''):'<p class="empty">'+(future?'Nothing scheduled for this day yet.':'Nothing logged for this day yet. You can switch to scheduling inside the form.')+'</p>';
   setHTML($('#day'),h);
 }
-function pick(date){
-  sel=date;const d=parse(date);cur={y:d.getFullYear(),m:d.getMonth()};
+function pick(date,jump){
+  sel=date;
+  if(jump){const d=parse(date);cur={y:d.getFullYear(),m:d.getMonth()};}
   if(view()!=='calendar'){location.hash='calendar';}else renderCalendar();
 }
 $('#grid').addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c)return;pick(c.dataset.date);if(window.innerWidth<=1020)$('#day').scrollIntoView({block:'nearest'});});
@@ -789,7 +790,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='edit')openForm({id:id});
   else if(a==='results')openForm({id:id,status:'done',focus:'#f-results'});
   else if(a==='close-dlg')dlg.close();
-  else if(a==='goto')pick(b.dataset.date);
+  else if(a==='goto')pick(b.dataset.date,true);
   else if(a==='open-doc')openDoc(id);
   else if(a==='new-doc'){if(needDb()){openDoc('new');const t=$('#d-title');if(t)t.focus();}}
   else if(a==='save-doc')saveDoc();
