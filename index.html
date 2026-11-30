@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duke iGEM Wet Lab Tracker (Demo)</title>
+<meta name="description" content="Demo of the Duke iGEM wet lab tracker: log and schedule experiments on a calendar, keep protocols, and export a PDF lab record.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: slim top bar with tabs; calendar grid left, selected-day notebook right; white paper, Duke blue ink */
+  color-scheme: light;
+  --paper:#ffffff;
+  --wash:#f4f6fb;
+  --line:#e2e6f0;
+  --ink:#0b1533;
+  --muted:#5b6585;
+  --duke:#012169;
+  --royal:#00539b;
+  --warn:#9a5b00;
+  --danger:#a4243b;
+  --display:"Newsreader", Georgia, "Times New Roman", serif;
+  --body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--royal);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance;color:var(--duke)}
+.mono{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+[hidden]{display:none !important}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:24px;flex-wrap:wrap;padding:14px 24px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand h1{font-size:22px;letter-spacing:-.01em}
+.brand span{font-family:var(--mono);font-size:11px;color:var(--royal);text-transform:uppercase;letter-spacing:.08em}
+.tabs{display:flex;gap:4px}
+.tabs a{padding:7px 14px;border-radius:6px;text-decoration:none;color:var(--muted);font-weight:500}
+.tabs a:hover{background:var(--wash);color:var(--duke)}
+.tabs a[aria-current="page"]{background:var(--duke);color:#fff}
+.status{margin:12px 24px 0;padding:9px 14px;border:1px solid var(--line);border-left:3px solid var(--royal);border-radius:6px;background:var(--wash);color:var(--ink);font-size:14px}
+.status.bad{border-left-color:var(--warn)}
+main{padding:20px 24px 48px;max-width:1440px;margin:0 auto}
+
+/* buttons and fields */
+.btn{border:1px solid var(--line);background:var(--paper);padding:7px 13px;border-radius:6px;cursor:pointer;font-weight:500;color:var(--duke)}
+.btn:hover{border-color:var(--duke)}
+.btn.primary{background:var(--duke);border-color:var(--duke);color:#fff}
+.btn.primary:hover{background:var(--royal);border-color:var(--royal)}
+.btn.danger{color:var(--danger)}
+.btn.danger:hover{border-color:var(--danger)}
+.btn.small{padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500;color:var(--duke)}
+label.f small{font-weight:400;color:var(--muted)}
+input[type=text],input[type=date],input[type=search],select,textarea{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--paper);width:100%;min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--royal);outline-offset:-1px;border-color:var(--royal)}
+textarea{resize:vertical;min-height:84px;line-height:1.5}
+
+/* calendar */
+.cal-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px;align-items:start}
+.cal-layout.has-day{grid-template-columns:250px minmax(0,1fr) 360px}
+.cal-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.cal-bar h2{font-size:28px;min-width:230px;letter-spacing:-.01em}
+.cal-bar .spacer{flex:1}
+.filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.fchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer;color:var(--ink)}
+.fchip i{width:9px;height:9px;border-radius:50%;background:var(--c,#8a93a8)}
+.fchip[aria-pressed="true"]{border-color:var(--duke);background:var(--duke);color:#fff}
+.filters select{width:auto;padding:4px 8px;font-size:13px;border-radius:999px}
+.dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:0 0 6px}
+.dow span{padding-left:8px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.cell{min-height:112px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px;background:var(--paper);min-width:0}
+.cell:hover{background:var(--wash)}
+.cell.out .num{color:#b3bacb}
+.cell.sel{box-shadow:inset 0 0 0 2px var(--duke)}
+.num{font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;color:var(--ink)}
+.cell.today .num{background:var(--duke);color:#fff}
+.chips{display:flex;flex-direction:column;gap:3px;min-width:0}
+.chip{--c:#8a93a8;font-size:12px;line-height:1.3;padding:2px 6px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 13%,#fff);color:var(--ink)}
+.chip.planned{background:var(--paper);border:1.5px dashed var(--c);color:var(--ink);padding:1px 6px}
+.more{font-size:11px;color:var(--muted);padding-left:6px}
+.legend{display:flex;gap:16px;margin-top:10px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend .chip{display:inline-block;width:auto}
+
+/* day notebook */
+.day{border:1px solid var(--line);border-radius:10px;padding:18px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+.day h2{font-size:22px}
+.day-actions{display:flex;gap:8px;margin:12px 0 4px;flex-wrap:wrap}
+.card{--c:#8a93a8;border-top:1px solid var(--line);padding:14px 0 14px 12px;border-left:3px solid var(--c);margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.card.planned{border:1.5px dashed var(--c);border-radius:8px;padding:12px}
+.card h3{font-family:var(--body);font-size:16px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{--c:#8a93a8;font-size:12px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 13%,#fff);color:color-mix(in srgb,var(--c) 80%,#000);font-weight:500}
+.pill{font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:4px;border:1px solid var(--line);color:var(--muted)}
+.pill.done{background:var(--duke);border-color:var(--duke);color:#fff}
+.pill.late{border-color:var(--warn);color:var(--warn)}
+.card dl{margin:0;display:flex;flex-direction:column;gap:8px}
+.card dt{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.card dd{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.card ol{margin:2px 0 0;padding-left:20px}
+.clamp{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.empty{color:var(--muted);padding:14px 0 4px;max-width:60ch}
+.sub{margin-top:22px;padding-top:14px;border-top:1px solid var(--line)}
+.sub h3{font-size:16px;margin-bottom:6px}
+.up{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;border:0;background:none;padding:6px 4px;border-radius:6px;cursor:pointer}
+.up:hover{background:var(--wash)}
+.up b{font-weight:500;flex:1;min-width:0;overflow-wrap:anywhere}
+.up i{width:9px;height:9px;border-radius:50%;background:var(--c,#8a93a8);flex:none;align-self:center}
+
+/* project sidebar */
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.side h3{font-size:18px}
+.plist{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.pitem{display:flex;align-items:center;gap:4px}
+.pbtn{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;border:1px solid transparent;background:none;border-radius:6px;padding:6px 8px;cursor:pointer}
+.pbtn:hover{background:var(--wash)}
+.pbtn i{width:10px;height:10px;border-radius:50%;background:var(--c,#8a93a8);flex:none}
+.pbtn .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.pbtn[aria-pressed="true"]{background:var(--wash);border-color:var(--duke);font-weight:500}
+.side .sub{margin-top:0}
+
+/* demo banner */
+.demo-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 24px 0;padding:9px 14px;border:1px dashed var(--royal);border-radius:6px;background:var(--wash);font-size:14px}
+.demo-bar span{flex:1;min-width:220px}
+@media (max-width:640px){.demo-bar{margin:12px 16px 0}}
+
+/* export */
+.export{max-width:560px;border:1px solid var(--line);border-radius:10px;padding:22px;display:flex;flex-direction:column;gap:16px}
+.export h2{font-size:24px}
+.export p{margin:0;color:var(--muted)}
+.chk{display:flex;gap:9px;align-items:center;cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--duke)}
+
+/* dialog */
+dialog{border:0;border-radius:12px;padding:0;width:min(760px,calc(100vw - 32px));max-height:calc(100% - 32px);color:var(--ink);background:var(--paper);box-shadow:0 20px 60px rgba(1,33,105,.25)}
+dialog::backdrop{background:rgba(1,33,105,.35)}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px 0}
+.dlg-head h2{font-size:24px}
+.dlg-body{padding:16px 22px;display:flex;flex-direction:column;gap:16px}
+.dlg-foot{display:flex;gap:8px;align-items:center;padding:14px 22px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper);flex-wrap:wrap}
+.dlg-foot .spacer{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px;align-self:flex-start}
+.seg label{padding:6px 14px;border-radius:5px;cursor:pointer;font-weight:500;color:var(--muted)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg input:checked+span{color:#fff}
+.seg label:has(input:checked){background:var(--duke)}
+.seg label:has(input:disabled){opacity:.45;cursor:not-allowed}
+.seg label:has(input:focus-visible){outline:2px solid var(--royal);outline-offset:2px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+fieldset{border:1px solid var(--line);border-radius:8px;padding:12px 14px 14px;margin:0;min-width:0}
+legend{font-size:13px;font-weight:500;color:var(--duke);padding:0 6px}
+legend .mono{margin-left:6px}
+.cons-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cons{display:flex;align-items:center;gap:8px}
+.cons span{font-family:var(--mono);font-size:12px;color:var(--muted);width:18px;text-align:right;flex:none}
+.tpl{display:flex;gap:8px;align-items:center}
+.tpl select{flex:1}
+
+/* docs */
+.docs-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;align-items:start}
+.doc-list{display:flex;flex-direction:column;gap:10px}
+.doc-list h3{font-family:var(--mono);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:10px}
+.doc-item{--c:transparent;text-align:left;border:1px solid var(--line);border-left:3px solid var(--c);background:var(--paper);border-radius:6px;padding:8px 10px;cursor:pointer;display:flex;flex-direction:column;gap:2px;width:100%}
+.doc-item:hover{border-color:var(--duke);border-left-color:var(--c)}
+.doc-item[aria-current="true"]{background:var(--wash);border-color:var(--duke);border-left-color:var(--c)}
+.doc-item b{font-weight:500;overflow-wrap:anywhere}
+.editor{border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.editor input.title{font-family:var(--display);font-size:26px;font-weight:600;color:var(--duke);border:0;padding:0;border-radius:0}
+.editor input.title:focus{outline:0;box-shadow:0 2px 0 var(--royal)}
+.editor textarea{min-height:52vh;font-size:15px;max-width:none}
+
+/* projects */
+.proj-layout{display:grid;grid-template-columns:360px minmax(0,1fr);gap:28px;align-items:start}
+.proj-form{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.proj-form h3{font-size:16px}
+.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,28px));gap:8px}
+.swatches label{cursor:pointer}
+.swatches input{position:absolute;opacity:0}
+.swatches label{position:relative}
+.swatches span{display:block;width:100%;aspect-ratio:1;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.swatches input:checked+span{box-shadow:0 0 0 2px var(--duke)}
+.swatches input:focus-visible+span{outline:2px solid var(--royal);outline-offset:3px}
+.proj{--c:#8a93a8;display:flex;gap:14px;align-items:flex-start;padding:14px 0 14px 14px;border-left:4px solid var(--c);border-bottom:1px solid var(--line);margin-top:12px}
+.proj .info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.proj h3{font-family:var(--body);font-size:16px;color:var(--ink);overflow-wrap:anywhere}
+.proj p{margin:0;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;max-width:65ch}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--duke);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;max-width:calc(100vw - 32px);z-index:50}
+
+@media (max-width:1020px){
+  .cal-layout,.cal-layout.has-day,.docs-layout{grid-template-columns:minmax(0,1fr)}
+  .cal-main{order:1}.day{order:2}.side{order:3}
+  .day{position:static;max-height:none}
+}
+@media (max-width:640px){
+  .top{padding:12px 16px;gap:12px}
+  main{padding:16px 16px 40px}
+  .status{margin:12px 16px 0}
+  .cal-bar h2{font-size:22px;min-width:0;width:100%}
+  .cell{min-height:62px;padding:3px;align-items:center}
+  .chips{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3px}
+  .chip{width:9px;height:9px;padding:0;border-radius:50%;border:0;background:var(--c);font-size:0}
+  .chip.planned{background:var(--paper);border:1.5px dashed var(--c);padding:0}
+  .more{display:none}
+  .dow span{padding:0;text-align:center}
+  .two,.cons-list{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .btn,.cell,.tabs a,.fchip{transition:background-color .12s,border-color .12s}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><h1>Duke iGEM</h1><span>Demo</span></div>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#calendar" data-tab="calendar">Calendar</a>
+    <a href="#docs" data-tab="docs">Docs</a>
+    <a href="#export" data-tab="export">Export</a>
+  </nav>
+</header>
+<div class="demo-bar"><span>This is a demo with sample data. Anything you add stays in this browser only and is never sent anywhere.</span><button class="btn small" id="demo-reset" data-label="Reset demo" data-confirm="Click again to reset">Reset demo</button></div>
+<div class="status" id="status" role="status" hidden></div>
+
+<main>
+  <!-- CALENDAR -->
+  <section id="view-calendar">
+    <div class="cal-layout" id="cal-layout">
+      <aside class="side" aria-label="Projects">
+        <div>
+          <h3>Projects</h3>
+          <div class="plist" id="proj-items"></div>
+        </div>
+        <form class="proj-form" id="proj-form">
+          <h3 id="proj-form-title">New project</h3>
+          <label class="f">Name<input type="text" id="p-name" maxlength="80" required placeholder="e.g. DBTL cycle 2"></label>
+          <div class="f" role="group" aria-label="Color"><span style="font-size:13px;font-weight:500;color:var(--duke)">Color on the calendar</span><div class="swatches" id="p-colors"></div></div>
+          <div class="row"><button class="btn primary small" type="submit" id="p-save">Create project</button><button class="btn small" type="button" id="p-cancel" hidden>Cancel</button><button class="btn small danger" type="button" id="p-delete" data-act="del-proj" data-label="Delete" hidden>Delete</button></div>
+        </form>
+        <div id="side-lists"></div>
+      </aside>
+      <div class="cal-main">
+        <div class="cal-bar">
+          <h2 id="cal-title"></h2>
+          <button class="btn" id="prev" aria-label="Previous month">‹</button>
+          <button class="btn" id="todaybtn">Today</button>
+          <button class="btn" id="next" aria-label="Next month">›</button>
+          <span class="spacer"></span>
+          <div class="filters" id="filters" style="margin:0"></div>
+        </div>
+        <div class="dow" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+        <div class="grid" id="grid"></div>
+      </div>
+      <aside class="day" id="day" aria-live="polite" hidden></aside>
+    </div>
+  </section>
+
+  <!-- DOCS -->
+  <section id="view-docs" hidden>
+    <div class="docs-layout">
+      <div class="doc-list">
+        <button class="btn primary" data-act="new-doc">New doc</button>
+        <input type="search" id="doc-search" placeholder="Search docs and protocols" aria-label="Search docs">
+        <div id="doc-items"></div>
+      </div>
+      <div id="doc-pane"></div>
+    </div>
+  </section>
+
+  <!-- EXPORT -->
+  <section id="view-export" hidden>
+    <div class="export">
+      <h2>Export experiments</h2>
+      <p>Download one PDF with every experiment in chronological order.</p>
+      <div class="two">
+        <label class="f">From <small>Leave empty for the first experiment</small><input type="date" id="x-from"></label>
+        <label class="f">To <small>Leave empty for the last experiment</small><input type="date" id="x-to"></label>
+      </div>
+      <label class="f">Project<select id="x-proj"></select></label>
+      <label class="chk"><input type="checkbox" id="x-planned" checked> Include scheduled experiments</label>
+      <label class="chk"><input type="checkbox" id="x-proto" checked> Include full protocols</label>
+      <div class="row"><button class="btn primary" id="x-go">Download PDF</button><span class="mono" id="x-count"></span></div>
+    </div>
+  </section>
+</main>
+
+<!-- EXPERIMENT FORM -->
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <form id="exp-form" novalidate>
+    <div class="dlg-head"><h2 id="dlg-title">Log experiment</h2><button class="btn small" type="button" data-act="close-dlg" aria-label="Close">Close</button></div>
+    <div class="dlg-body">
+      <div class="seg" role="radiogroup" aria-label="Entry type">
+        <label><input type="radio" name="mode" id="m-done" value="done"><span>Log completed experiment</span></label>
+        <label><input type="radio" name="mode" id="m-planned" value="planned"><span>Schedule for later</span></label>
+      </div>
+      <div class="mono" id="mode-hint" hidden>This date is in the future, so the experiment can only be scheduled. Log results once the day arrives.</div>
+      <label class="f">Experiment title<input type="text" id="f-title" maxlength="140" required placeholder="e.g. Gibson assembly of pT7-sfGFP"></label>
+      <div class="two">
+        <label class="f">Date<input type="date" id="f-date" required></label>
+        <label class="f"><span id="person-label">Conducted by</span><input type="text" id="f-person" maxlength="120" list="people" placeholder="Name, or several separated by commas"></label>
+      </div>
+      <datalist id="people"></datalist>
+      <div class="two">
+        <label class="f">Project<select id="f-project"></select></label>
+        <label class="f" id="newproj-wrap" hidden>New project name<input type="text" id="f-newproj" maxlength="80" placeholder="Created when you save"></label>
+      </div>
+      <label class="f">Purpose<textarea id="f-purpose" maxlength="4000" placeholder="What question does this experiment answer?"></textarea></label>
+      <fieldset>
+        <legend>Constructs and samples tested <span class="mono" id="cons-count"></span></legend>
+        <div class="cons-list" id="cons"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Protocol <span class="mono">saved to Docs</span></legend>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="tpl"><select id="f-tpl" aria-label="Insert text from a doc"></select><button class="btn small" type="button" data-act="insert-tpl">Insert</button></div>
+          <textarea id="f-protocol" maxlength="60000" style="min-height:140px" placeholder="Step-by-step protocol: volumes, concentrations, incubation times, cycling conditions…" aria-label="Protocol"></textarea>
+        </div>
+      </fieldset>
+      <label class="f only-planned">Materials and prep <small>Reagents to order or thaw, cultures to start the day before, equipment to book</small><textarea id="f-materials" maxlength="4000"></textarea></label>
+      <label class="f only-done">Results and initial analysis<textarea id="f-results" maxlength="20000" style="min-height:120px" placeholder="What happened? Gel bands, colony counts, readouts, what to repeat or change."></textarea></label>
+      <div class="mono" id="f-stamp"></div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn danger" type="button" id="f-delete" data-label="Delete">Delete</button>
+      <span class="spacer"></span>
+      <button class="btn" type="button" data-act="close-dlg">Cancel</button>
+      <button class="btn primary" type="submit" id="f-save">Save experiment</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="alert" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function(){
+"use strict";
+const PALETTE=['#012169','#00539b','#0b6e6e','#2d6a36','#a8431a','#8f1d33',
+  '#3b5bdb','#1c8fd6','#12a3a0','#d4a017','#e8702a','#8e5bd6',
+  '#7d93e8','#63cbbf','#9ccc65','#f2a36b','#ee8fb0','#5b6770'];
+const GREY='#8a93a8';
+const S={projects:[],exps:[],docs:[]};
+let db=null;
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]);};
+const today=()=>ymd(new Date());
+const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
+const fmtDay=s=>parse(s).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+const fmtShort=s=>parse(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const fmtStamp=iso=>{const d=new Date(iso);if(!iso||isNaN(d))return '';return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+', '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});};
+const str=v=>typeof v==='string'?v:'';
+const color=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:GREY;
+const proj=id=>S.projects.find(p=>p.id===id);
+const projColor=id=>{const p=proj(id);return p?color(p.color):GREY;};
+const people=e=>str(e.person).split(',').map(x=>x.trim()).filter(Boolean);
+const isLate=e=>e.status!=='done'&&e.date<today();
+
+/* ---------- view state ---------- */
+const n0=new Date();
+let cur={y:n0.getFullYear(),m:n0.getMonth()}, sel=null, fProj='all', fPerson='', projTouched=false;
+let docSel=null, docLoaded=undefined, docDirty=false, projEdit=null;
+let F={id:null};
+
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{t.hidden=true;},4200);}
+async function w(promise){
+  try{await promise;return true;}
+  catch(e){
+    const c=e&&e.code;
+    toast(c==='quota_exceeded'?'Not saved. This browser\'s storage is full: delete some entries or reset the demo.':'Not saved. Try again.');
+    return false;
+  }
+}
+function needDb(){if(db)return true;toast('Shared team data is not available in this view, so nothing can be saved.');return false;}
+function arm(btn){
+  if(btn.dataset.armed)return true;
+  btn.dataset.armed='1';btn.textContent=btn.dataset.confirm||'Click again to delete';
+  setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=btn.dataset.label||'Delete';}},3500);
+  return false;
+}
+
+/* ---------- routing ---------- */
+function view(){const h=location.hash.replace('#','');return h==='docs'||h==='export'?h:'calendar';}
+function render(){
+  const v=view();
+  for(const n of ['calendar','docs','export']){$('#view-'+n).hidden=n!==v;}
+  document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.tab===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+  if(v==='calendar')renderCalendar();
+  if(v==='docs')renderDocs();
+  if(v==='export')renderExport();
+}
+window.addEventListener('hashchange',render);
+
+/* ---------- calendar ---------- */
+function shown(){
+  return S.exps.filter(e=>{
+    if(fProj==='none'&&proj(e.projectId))return false;
+    if(fProj!=='all'&&fProj!=='none'&&e.projectId!==fProj)return false;
+    if(fPerson&&!people(e).some(p=>p.toLowerCase()===fPerson.toLowerCase()))return false;
+    return true;
+  });
+}
+function allPeople(){const m=new Map();S.exps.forEach(e=>people(e).forEach(p=>{if(!m.has(p.toLowerCase()))m.set(p.toLowerCase(),p);}));return [...m.values()].sort((a,b)=>a.localeCompare(b));}
+
+function renderCalendar(){
+  $('#cal-title').textContent=new Date(cur.y,cur.m,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  if(fProj!=='all'&&fProj!=='none'&&!proj(fProj))fProj='all';
+  const ppl=allPeople();
+  $('#filters').innerHTML=ppl.length?'<select id="f-who" aria-label="Filter by person"><option value="">Everyone</option>'+ppl.map(p=>'<option'+(p.toLowerCase()===fPerson.toLowerCase()?' selected':'')+'>'+esc(p)+'</option>').join('')+'</select>':'';
+  renderProjects();
+  // grid
+  const by={};shown().forEach(e=>{(by[e.date]=by[e.date]||[]).push(e);});
+  const first=new Date(cur.y,cur.m,1), off=(first.getDay()+6)%7, dim=new Date(cur.y,cur.m+1,0).getDate();
+  const cells=Math.ceil((off+dim)/7)*7, t=today();
+  let h='';
+  for(let i=0;i<cells;i++){
+    const d=new Date(cur.y,cur.m,1-off+i), k=ymd(d), list=(by[k]||[]).slice().sort(sortExp);
+    const cls='cell'+(d.getMonth()!==cur.m?' out':'')+(k===t?' today':'')+(k===sel?' sel':'');
+    h+='<div class="'+cls+'" data-date="'+k+'" role="button" tabindex="0" aria-label="'+esc(fmtDay(k))+', '+list.length+' experiment'+(list.length===1?'':'s')+'"><span class="num">'+d.getDate()+'</span><div class="chips">';
+    list.slice(0,3).forEach(e=>{h+='<span class="chip '+(e.status==='done'?'done':'planned')+'" style="--c:'+projColor(e.projectId)+'" title="'+esc(e.title)+'">'+esc(e.title)+'</span>';});
+    if(list.length>3)h+='<span class="more">+'+(list.length-3)+' more</span>';
+    h+='</div></div>';
+  }
+  $('#grid').innerHTML=h;
+  renderDay();
+}
+function sortExp(a,b){return (a.status==='done'?0:1)-(b.status==='done'?0:1)||str(a.createdAt).localeCompare(str(b.createdAt));}
+
+function card(e){
+  const p=proj(e.projectId), c=projColor(e.projectId), done=e.status==='done';
+  const proto=S.docs.find(d=>d.id==='exp-'+e.id);
+  const cons=Array.isArray(e.constructs)?e.constructs.filter(x=>typeof x==='string'&&x.trim()):[];
+  let h='<article class="card'+(done?'':' planned')+'" style="--c:'+c+'"><div class="row">';
+  h+='<span class="pill '+(done?'done':isLate(e)?'late':'')+'">'+(done?'Done':isLate(e)?'Needs results':'Scheduled')+'</span>';
+  if(p)h+='<span class="tag" style="--c:'+c+'">'+esc(p.name)+'</span>';
+  h+='</div><h3>'+esc(e.title)+'</h3>';
+  h+='<div class="mono">'+(people(e).length?(done?'By ':'Assigned to ')+esc(people(e).join(', '))+' · ':(done?'':'Unassigned · '))+'Added '+esc(fmtStamp(e.createdAt))+'</div><dl>';
+  if(str(e.purpose).trim())h+='<div><dt>Purpose</dt><dd>'+esc(e.purpose)+'</dd></div>';
+  if(cons.length)h+='<div><dt>Constructs and samples ('+cons.length+')</dt><dd><ol>'+cons.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></dd></div>';
+  if(proto&&str(proto.body).trim())h+='<div><dt>Protocol</dt><dd class="clamp">'+esc(proto.body)+'</dd></div>';
+  if(!done&&str(e.materials).trim())h+='<div><dt>Materials and prep</dt><dd>'+esc(e.materials)+'</dd></div>';
+  if(done&&str(e.results).trim())h+='<div><dt>Results and initial analysis</dt><dd>'+esc(e.results)+'</dd></div>';
+  h+='</dl><div class="row">';
+  if(!done&&e.date<=today())h+='<button class="btn small primary" data-act="results" data-id="'+esc(e.id)+'">Mark done and log results</button>';
+  h+='<button class="btn small" data-act="edit" data-id="'+esc(e.id)+'">Edit</button>';
+  if(proto)h+='<button class="btn small" data-act="open-doc" data-id="'+esc(proto.id)+'">Open protocol</button>';
+  h+='</div></article>';
+  return h;
+}
+function renderDay(){
+  const day=$('#day');
+  $('#cal-layout').classList.toggle('has-day',!!sel);
+  day.hidden=!sel;
+  if(!sel){day.innerHTML='';return;}
+  const t=today(), future=sel>t, list=shown().filter(e=>e.date===sel).sort(sortExp);
+  let h='<div class="row"><span class="mono" style="flex:1">'+(sel===t?'Today':parse(sel).getFullYear())+'</span><button class="btn small" data-act="close-day">Close</button></div><h2>'+esc(fmtDay(sel))+'</h2><div class="day-actions">';
+  h+='<button class="btn primary" data-act="add">'+(future?'Schedule experiment':'Log experiment')+'</button></div>';
+  h+=list.length?list.map(card).join(''):'<p class="empty">'+(future?'Nothing scheduled for this day yet.':'Nothing logged for this day yet. You can switch to scheduling inside the form.')+'</p>';
+  day.innerHTML=h;
+}
+function pick(date){
+  sel=date;const d=parse(date);cur={y:d.getFullYear(),m:d.getMonth()};
+  if(view()!=='calendar'){location.hash='calendar';}else renderCalendar();
+}
+$('#grid').addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c)return;pick(c.dataset.date);if(window.innerWidth<=1020)$('#day').scrollIntoView({block:'nearest'});});
+$('#grid').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('cell')){e.preventDefault();pick(e.target.dataset.date);const n=$('.cell.sel');if(n)n.focus();}});
+$('#prev').onclick=()=>{const d=new Date(cur.y,cur.m-1,1);cur={y:d.getFullYear(),m:d.getMonth()};renderCalendar();};
+$('#next').onclick=()=>{const d=new Date(cur.y,cur.m+1,1);cur={y:d.getFullYear(),m:d.getMonth()};renderCalendar();};
+$('#todaybtn').onclick=()=>{const d=new Date();cur={y:d.getFullYear(),m:d.getMonth()};renderCalendar();};
+$('#proj-items').addEventListener('click',e=>{const b=e.target.closest('[data-proj]');if(b){fProj=b.dataset.proj;renderCalendar();}});
+$('#filters').addEventListener('change',e=>{if(e.target.id==='f-who'){fPerson=e.target.value;renderCalendar();}});
+
+/* ---------- experiment form ---------- */
+const dlg=$('#dlg'), cons=$('#cons');
+function mode(){return $('#m-planned').checked?'planned':'done';}
+function applyMode(){
+  const dv=$('#f-date').value, fut=validDate(dv)&&dv>today();
+  $('#m-done').disabled=fut;$('#mode-hint').hidden=!fut;
+  if(fut)$('#m-planned').checked=true;
+  const m=mode();
+  dlg.querySelectorAll('.only-done').forEach(n=>n.hidden=m!=='done');
+  dlg.querySelectorAll('.only-planned').forEach(n=>n.hidden=m!=='planned');
+  $('#person-label').textContent=m==='done'?'Conducted by':'Assigned to';
+  $('#dlg-title').textContent=F.id?(m==='done'?'Experiment':'Planned experiment'):(m==='done'?'Log experiment':'Schedule experiment');
+  $('#f-save').textContent=F.id?'Save changes':(m==='done'?'Save experiment':'Schedule experiment');
+}
+function addCons(v){
+  const i=cons.children.length+1, l=document.createElement('label');
+  l.className='cons';l.innerHTML='<span>'+i+'</span><input type="text" id="f-c'+i+'" maxlength="140" aria-label="Construct or sample '+i+'"'+(i===1?' placeholder="e.g. pSB1C3-J23100-GFP, colony 2"':'')+'>';
+  l.querySelector('input').value=v||'';cons.appendChild(l);
+}
+function consCount(){const n=[...cons.querySelectorAll('input')].filter(x=>x.value.trim()).length;$('#cons-count').textContent=n+' of 20 max';}
+function fillCons(vals){cons.innerHTML='';const n=Math.min(20,Math.max(5,vals.length+1));for(let i=0;i<n;i++)addCons(vals[i]);consCount();}
+cons.addEventListener('input',()=>{const ins=[...cons.querySelectorAll('input')];if(ins.length<20&&ins.every(x=>x.value.trim()))addCons('');consCount();});
+
+function openForm(o){
+  if(!needDb())return;
+  const e=o.id?S.exps.find(x=>x.id===o.id):null;
+  F={id:e?e.id:null};
+  const st=o.status||(e?(e.status==='done'?'done':'planned'):'done');
+  $('#m-done').checked=st==='done';$('#m-planned').checked=st!=='done';
+  $('#f-title').value=e?str(e.title):'';
+  $('#f-date').value=e?e.date:(o.date||sel||today());
+  let me='';try{me=localStorage.getItem('wetlab-name')||'';}catch(_){}
+  $('#f-person').value=e?str(e.person):(st==='done'?me:'');
+  $('#f-purpose').value=e?str(e.purpose):'';
+  $('#f-materials').value=e?str(e.materials):'';
+  $('#f-results').value=e?str(e.results):'';
+  const pd=e?S.docs.find(d=>d.id==='exp-'+e.id):null;
+  $('#f-protocol').value=pd?str(pd.body):'';
+  fillCons(e&&Array.isArray(e.constructs)?e.constructs.filter(x=>typeof x==='string'&&x.trim()).slice(0,20):[]);
+  const cp=e&&proj(e.projectId)?e.projectId:(fProj!=='all'&&fProj!=='none'&&!e?fProj:'');
+  $('#f-project').innerHTML='<option value="">No project</option>'+S.projects.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===cp?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'<option value="__new">+ New project…</option>';
+  $('#newproj-wrap').hidden=true;$('#f-newproj').value='';
+  const tpl=S.docs.filter(d=>str(d.body).trim()&&(!e||d.id!=='exp-'+e.id)).sort((a,b)=>(a.kind==='protocol'?1:0)-(b.kind==='protocol'?1:0)||str(a.title).localeCompare(str(b.title)));
+  $('#f-tpl').innerHTML='<option value="">'+(tpl.length?'Start from a saved doc or past protocol…':'No saved docs yet: write the protocol below')+'</option>'+tpl.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.title||'Untitled')+'</option>').join('');
+  $('#people').innerHTML=allPeople().map(p=>'<option value="'+esc(p)+'">').join('');
+  $('#f-stamp').textContent=e?'Added '+fmtStamp(e.createdAt)+(e.updatedAt&&e.updatedAt!==e.createdAt?' · edited '+fmtStamp(e.updatedAt):''):'Time added is recorded automatically when you save.';
+  const del=$('#f-delete');del.hidden=!e;delete del.dataset.armed;del.textContent='Delete';
+  applyMode();
+  if(!dlg.open)dlg.showModal();
+  (o.focus?$(o.focus):$('#f-title')).focus();
+}
+$('#m-done').onchange=$('#m-planned').onchange=applyMode;
+$('#f-date').addEventListener('change',applyMode);$('#f-date').addEventListener('input',applyMode);
+$('#f-project').addEventListener('change',()=>{const n=$('#f-project').value==='__new';$('#newproj-wrap').hidden=!n;if(n)$('#f-newproj').focus();});
+
+$('#exp-form').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  if(!needDb())return;
+  const title=$('#f-title').value.trim(), date=$('#f-date').value;
+  if(!title){toast('Give the experiment a title.');$('#f-title').focus();return;}
+  if(!validDate(date)){toast('Pick a date.');$('#f-date').focus();return;}
+  applyMode();
+  const btn=$('#f-save');btn.disabled=true;
+  try{
+    const now=new Date().toISOString(), status=mode();
+    let projectId=$('#f-project').value;
+    if(projectId==='__new'){
+      const name=$('#f-newproj').value.trim();projectId='';
+      if(name){
+        const used=new Set(S.projects.map(p=>str(p.color).toLowerCase()));
+        const pr=db.collection('projects').doc();
+        if(!await w(pr.set({name:name,color:PALETTE.find(c=>!used.has(c))||PALETTE[S.projects.length%PALETTE.length],createdAt:now})))return;
+        projectId=pr.id;
+      }
+    }
+    const old=F.id?S.exps.find(x=>x.id===F.id):null;
+    const ref=F.id?db.doc('experiments/'+F.id):db.collection('experiments').doc();
+    const person=$('#f-person').value.trim();
+    const data={title:title,date:date,status:status,projectId:projectId,person:person,
+      purpose:$('#f-purpose').value.trim(),
+      constructs:[...cons.querySelectorAll('input')].map(x=>x.value.trim()).filter(Boolean).slice(0,20),
+      materials:$('#f-materials').value.trim(),
+      results:status==='done'?$('#f-results').value.trim():'',
+      createdAt:(old&&old.createdAt)||now,updatedAt:now};
+    if(status==='done')data.completedAt=(old&&old.completedAt)||now;
+    if(!await w(ref.set(data)))return;
+    const body=$('#f-protocol').value.trim(), pref=db.doc('docs/exp-'+ref.id), pd=S.docs.find(d=>d.id==='exp-'+ref.id);
+    if(body){
+      if(!pd)await w(pref.set({title:title+' protocol',body:body,kind:'protocol',experimentId:ref.id,createdAt:now,updatedAt:now}));
+      else if(str(pd.body)!==body)await w(pref.update({body:body,updatedAt:now}));
+    }else if(pd){await w(pref.delete());}
+    if(status==='done'&&person&&!old){try{localStorage.setItem('wetlab-name',person);}catch(_){}}
+    dlg.close();
+    toast(old?'Changes saved.':status==='done'?'Experiment logged.':'Experiment scheduled.');
+    pick(date);
+  }finally{btn.disabled=false;}
+});
+$('#f-delete').addEventListener('click',async ev=>{
+  if(!F.id||!arm(ev.currentTarget))return;
+  if(!await w(db.doc('experiments/'+F.id).delete()))return;
+  if(S.docs.some(d=>d.id==='exp-'+F.id))await w(db.doc('docs/exp-'+F.id).delete());
+  dlg.close();toast('Experiment deleted.');
+});
+
+/* ---------- docs ---------- */
+function renderDocs(){
+  const q=$('#doc-search').value.trim().toLowerCase();
+  const match=d=>!q||(str(d.title)+' '+str(d.body)).toLowerCase().includes(q);
+  const gen=S.docs.filter(d=>d.kind!=='protocol'&&match(d)).sort((a,b)=>str(a.title).localeCompare(str(b.title)));
+  const pro=S.docs.filter(d=>d.kind==='protocol'&&match(d)).map(d=>({d:d,e:S.exps.find(x=>x.id===d.experimentId)})).sort((a,b)=>str(b.e&&b.e.date).localeCompare(str(a.e&&a.e.date)));
+  const item=(d,sub,c)=>'<button class="doc-item" data-act="open-doc" data-id="'+esc(d.id)+'" aria-current="'+(docSel===d.id)+'" style="--c:'+(c||'transparent')+'"><b>'+esc(d.title||'Untitled')+'</b><span class="mono">'+esc(sub)+'</span></button>';
+  let h='<div class="doc-list"><h3>Team docs</h3>';
+  h+=gen.length?gen.map(d=>item(d,'Edited '+fmtStamp(d.updatedAt))).join(''):'<p class="empty" style="padding:0">'+(q?'No matches.':'Reusable SOPs, buffer recipes and notes go here.')+'</p>';
+  h+='<h3>Experiment protocols</h3>';
+  h+=pro.length?pro.map(x=>item(x.d,x.e?fmtShort(x.e.date)+' '+parse(x.e.date).getFullYear()+(x.e.status==='done'?'':' · planned'):'Experiment removed',x.e?projColor(x.e.projectId):GREY)).join(''):'<p class="empty" style="padding:0">'+(q?'No matches.':'Protocols written in an experiment appear here automatically.')+'</p>';
+  $('#doc-items').innerHTML=h+'</div>';
+  if(docSel&&docSel!=='new'&&!S.docs.some(d=>d.id===docSel)&&!docDirty){docSel=null;}
+  if(docLoaded!==docSel||!docDirty)loadDoc();
+}
+function loadDoc(){
+  const pane=$('#doc-pane');docLoaded=docSel;docDirty=false;
+  if(!docSel){pane.innerHTML='';return;}
+  const d=docSel==='new'?{title:'',body:'',kind:'doc'}:S.docs.find(x=>x.id===docSel);
+  if(!d){docSel=null;return loadDoc();}
+  const e=d.kind==='protocol'?S.exps.find(x=>x.id===d.experimentId):null;
+  let h='<div class="editor"><input class="title" type="text" id="d-title" maxlength="140" placeholder="Untitled doc" aria-label="Doc title">';
+  h+='<div class="row mono">';
+  if(e)h+='<span>Protocol for '+esc(e.title)+' · '+esc(fmtShort(e.date))+'</span><button class="btn small" data-act="goto" data-date="'+e.date+'">View on calendar</button>';
+  else if(docSel!=='new')h+='<span>Edited '+esc(fmtStamp(d.updatedAt))+'</span>';
+  else h+='<span>New doc, not saved yet</span>';
+  h+='</div><textarea id="d-body" maxlength="60000" placeholder="Write the protocol: materials, steps, volumes, timings, notes." aria-label="Doc text"></textarea>';
+  h+='<div class="row"><button class="btn primary" id="d-save" data-act="save-doc">Save</button><span class="mono" id="d-state"></span><span style="flex:1"></span>';
+  if(docSel!=='new')h+='<button class="btn danger" data-act="del-doc" data-label="Delete doc">Delete doc</button>';else h+='<button class="btn" data-act="discard-doc">Discard</button>';
+  h+='</div></div>';
+  pane.innerHTML=h;$('#d-title').value=str(d.title);$('#d-body').value=str(d.body);
+}
+$('#doc-pane').addEventListener('input',e=>{if(e.target.id==='d-title'||e.target.id==='d-body'){docDirty=true;const s=$('#d-state');if(s)s.textContent='Unsaved changes';}});
+$('#doc-search').addEventListener('input',renderDocs);
+function openDoc(id){
+  if(docDirty&&docSel!==id){toast('Save your changes to this doc first.');if(view()!=='docs')location.hash='docs';return;}
+  docSel=id;if(view()!=='docs')location.hash='docs';else renderDocs();
+}
+async function saveDoc(){
+  if(!needDb())return;
+  const title=$('#d-title').value.trim()||'Untitled doc', body=$('#d-body').value, now=new Date().toISOString();
+  $('#d-save').disabled=true;
+  let ok;
+  if(docSel==='new'){const ref=db.collection('docs').doc();ok=await w(ref.set({title:title,body:body,kind:'doc',createdAt:now,updatedAt:now}));if(ok){docSel=ref.id;docLoaded=ref.id;}}
+  else ok=await w(db.doc('docs/'+docSel).update({title:title,body:body,updatedAt:now}));
+  const b=$('#d-save');if(b)b.disabled=false;
+  if(ok){docDirty=false;toast('Doc saved.');renderDocs();}
+}
+
+/* ---------- projects ---------- */
+function swatches(selc){
+  $('#p-colors').innerHTML=PALETTE.map((c,i)=>'<label title="'+c+'"><input type="radio" name="pcolor" id="p-color'+i+'" value="'+c+'"'+(c===selc?' checked':'')+' aria-label="Color '+(i+1)+'"><span style="--c:'+c+'"></span></label>').join('');
+}
+function resetProjForm(){
+  projEdit=null;projTouched=false;$('#proj-form-title').textContent='New project';$('#p-save').textContent='Create project';$('#p-cancel').hidden=true;$('#p-delete').hidden=true;
+  $('#p-name').value='';
+  const used=new Set(S.projects.map(p=>str(p.color).toLowerCase()));swatches(PALETTE.find(c=>!used.has(c))||PALETTE[0]);
+}
+function renderProjects(){
+  if(!projEdit&&!projTouched)resetProjForm();
+  const list=S.projects.slice().sort((a,b)=>str(a.createdAt).localeCompare(str(b.createdAt)));
+  const row=(id,name,c,n,edit)=>'<div class="pitem"><button class="pbtn" data-proj="'+esc(id)+'" aria-pressed="'+(fProj===id)+'" style="--c:'+c+'"><i></i><span class="nm">'+esc(name)+'</span><span class="mono">'+n+'</span></button>'+(edit?'<button class="btn small" data-act="edit-proj" data-id="'+esc(id)+'">Edit</button>':'')+'</div>';
+  let h=row('all','All experiments','#012169',S.exps.length,false);
+  list.forEach(p=>{h+=row(p.id,p.name,color(p.color),S.exps.filter(e=>e.projectId===p.id).length,true);});
+  const un=S.exps.filter(e=>!proj(e.projectId)).length;
+  if(list.length&&un)h+=row('none','No project',GREY,un,false);
+  if(!list.length)h+='<p class="empty" style="padding:6px 8px 0">No projects yet. Create one below; its experiments take its color.</p>';
+  $('#proj-items').innerHTML=h;
+  const t=today(), all=shown();
+  const late=all.filter(isLate).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,6);
+  const next=all.filter(e=>e.status!=='done'&&e.date>=t).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,6);
+  const up=e=>'<button class="up" data-act="goto" data-date="'+e.date+'" style="--c:'+projColor(e.projectId)+'"><i></i><b>'+esc(e.title)+'<br><span class="mono">'+esc(fmtShort(e.date))+(people(e).length?' · '+esc(people(e).join(', ')):'')+'</span></b></button>';
+  $('#side-lists').innerHTML=(late.length?'<div class="sub"><h3>Needs results</h3>'+late.map(up).join('')+'</div>':'')+(next.length?'<div class="sub" style="margin-top:16px"><h3>Coming up</h3>'+next.map(up).join('')+'</div>':'');
+}
+$('#proj-form').addEventListener('input',()=>{projTouched=true;});
+$('#proj-form').addEventListener('submit',async ev=>{
+  ev.preventDefault();if(!needDb())return;
+  const name=$('#p-name').value.trim();if(!name){toast('Give the project a name.');return;}
+  const c=(document.querySelector('input[name=pcolor]:checked')||{}).value||(projEdit&&proj(projEdit)?color(proj(projEdit).color):PALETTE[0]);
+  const data={name:name,color:c};
+  const ok=projEdit?await w(db.doc('projects/'+projEdit).update(data)):await w(db.collection('projects').doc().set(Object.assign(data,{createdAt:new Date().toISOString()})));
+  if(ok){toast(projEdit?'Project updated.':'Project created.');resetProjForm();renderProjects();}
+});
+$('#p-cancel').onclick=()=>{resetProjForm();};
+
+/* ---------- export ---------- */
+function exportList(){
+  const from=$('#x-from').value, to=$('#x-to').value, pj=$('#x-proj').value, pl=$('#x-planned').checked;
+  return S.exps.filter(e=>{
+    if(validDate(from)&&e.date<from)return false;
+    if(validDate(to)&&e.date>to)return false;
+    if(pj==='none'&&proj(e.projectId))return false;
+    if(pj&&pj!=='none'&&e.projectId!==pj)return false;
+    if(!pl&&e.status!=='done')return false;
+    return true;
+  }).sort((a,b)=>a.date.localeCompare(b.date)||str(a.createdAt).localeCompare(str(b.createdAt)));
+}
+function renderExport(){
+  const sp=$('#x-proj'), v=sp.value;
+  sp.innerHTML='<option value="">All projects</option>'+S.projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'<option value="none">No project</option>';
+  sp.value=[...sp.options].some(o=>o.value===v)?v:'';
+  const l=exportList(), n=l.length;
+  $('#x-count').textContent=n?n+' experiment'+(n===1?'':'s')+', '+fmtShort(l[0].date)+' '+l[0].date.slice(0,4)+' to '+fmtShort(l[n-1].date)+' '+l[n-1].date.slice(0,4):'No experiments match';
+  $('#x-go').disabled=!n;
+}
+$('#view-export').addEventListener('input',renderExport);
+const PDFMAP={'\u03bc':'\u00b5','\u03b1':'alpha','\u03b2':'beta','\u03b3':'gamma','\u03b4':'delta','\u0394':'Delta','\u03bb':'lambda','\u03c3':'sigma','\u2192':'->','\u2190':'<-','\u2265':'>=','\u2264':'<=','\u2248':'~','\u2212':'-','\u2013':'-','\u2014':'-','\u2018':"'",'\u2019':"'",'\u201c':'"','\u201d':'"','\u2026':'...','\u2022':'-','\u2713':'[x]','\u2103':'\u00b0C','\t':'    '};
+function pdfClean(t){
+  return str(t).replace(/\r/g,'').replace(/[^\n\x20-\x7e\xa0-\xff]/g,c=>{
+    if(PDFMAP[c]!==undefined)return PDFMAP[c];
+    const k=c.charCodeAt(0);
+    if(k>=0x2080&&k<=0x2089)return String(k-0x2080);
+    if(k===0x2070||(k>=0x2074&&k<=0x2079))return '^'+(k-0x2070);
+    return '?';
+  });
+}
+function saveBlob(blob,name){
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+function rgb(h){h=color(h);return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+async function exportPdf(){
+  const list=exportList();
+  if(!list.length)return;
+  if(!window.jspdf){toast('The PDF library did not load. Reload the page and try again.');return;}
+  const btn=$('#x-go');btn.disabled=true;
+  try{
+    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+    const W=210,H=297,M=18,CW=W-2*M,DUKE=[1,33,105],INK=[11,21,51],MUTED=[91,101,133],LINE=[226,230,240];
+    let y=M;
+    const need=h=>{if(y+h>H-M-8){doc.addPage();y=M;}};
+    const put=(t,size,style,col,indent)=>{
+      indent=indent||0;doc.setFont('helvetica',style);doc.setFontSize(size);doc.setTextColor(col[0],col[1],col[2]);
+      const step=size*0.3528*1.38;
+      pdfClean(t).split('\n').forEach(par=>{
+        const lines=par.trim()===''?['']:doc.splitTextToSize(par,CW-indent);
+        lines.forEach(ln=>{need(step);if(ln)doc.text(ln,M+indent,y+step*0.76);y+=step;});
+      });
+    };
+    const label=t=>{y+=2.2;need(12);put(t.toUpperCase(),7.5,'bold',MUTED,4);y+=0.4;};
+    const withProto=$('#x-proto').checked;
+    put('Duke iGEM',22,'bold',DUKE);
+    put('Wet lab record',13,'normal',INK);
+    y+=1.5;
+    const pj=$('#x-proj').value, pn=pj==='none'?'No project':pj&&proj(pj)?proj(pj).name:'All projects';
+    put(fmtDay(list[0].date)+' '+list[0].date.slice(0,4)+' to '+fmtDay(list[list.length-1].date)+' '+list[list.length-1].date.slice(0,4),9.5,'normal',MUTED);
+    put(list.length+' experiment'+(list.length===1?'':'s')+' · '+pn+' · exported '+fmtStamp(new Date().toISOString()),9.5,'normal',MUTED);
+    y+=3;doc.setDrawColor(DUKE[0],DUKE[1],DUKE[2]);doc.setLineWidth(0.6);doc.line(M,y,W-M,y);y+=5;
+    let lastDate='';
+    list.forEach(e=>{
+      const done=e.status==='done', p=proj(e.projectId), c=rgb(p?p.color:GREY);
+      if(e.date!==lastDate){
+        if(lastDate)y+=3;
+        need(34);put(fmtDay(e.date)+' '+e.date.slice(0,4),12.5,'bold',DUKE);y+=1.5;lastDate=e.date;
+      }else{need(26);}
+      const top=y, page=doc.internal.getNumberOfPages();
+      put(e.title,11.5,'bold',INK,4);
+      const meta=[done?'Done':isLate(e)?'Scheduled, needs results':'Scheduled'];
+      if(p)meta.push(p.name);
+      if(people(e).length)meta.push((done?'By ':'Assigned to ')+people(e).join(', '));
+      meta.push('Added '+fmtStamp(e.createdAt));
+      put(meta.join(' · '),8.5,'normal',MUTED,4);
+      if(doc.internal.getNumberOfPages()===page){doc.setFillColor(c[0],c[1],c[2]);doc.rect(M,top+0.6,1.2,y-top-0.8,'F');}
+      if(str(e.purpose).trim()){label('Purpose');put(e.purpose,10,'normal',INK,4);}
+      const cs=Array.isArray(e.constructs)?e.constructs.filter(x=>typeof x==='string'&&x.trim()):[];
+      if(cs.length){label('Constructs and samples tested');cs.forEach((x,i)=>put((i+1)+'. '+x,10,'normal',INK,4));}
+      const pd=S.docs.find(d=>d.id==='exp-'+e.id);
+      if(withProto&&pd&&str(pd.body).trim()){label('Protocol');put(pd.body,10,'normal',INK,4);}
+      if(!done&&str(e.materials).trim()){label('Materials and prep');put(e.materials,10,'normal',INK,4);}
+      if(done){label('Results and initial analysis');put(str(e.results).trim()?e.results:'No results recorded.',10,'normal',str(e.results).trim()?INK:MUTED,4);}
+      y+=4;need(4);doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(0.2);doc.line(M,y,W-M,y);y+=4;
+    });
+    const n=doc.internal.getNumberOfPages();
+    for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(MUTED[0],MUTED[1],MUTED[2]);doc.text('Duke iGEM wet lab record',M,H-10);doc.text('Page '+i+' of '+n,W-M,H-10,{align:'right'});}
+    saveBlob(doc.output('blob'),'duke-igem-wet-lab-record-'+today()+'.pdf');
+    toast('PDF downloaded.');
+  }catch(e){
+    toast('The PDF could not be created. Try again.');
+  }finally{btn.disabled=!exportList().length;}
+}
+$('#x-go').addEventListener('click',exportPdf);
+
+/* ---------- global actions ---------- */
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act, id=b.dataset.id;
+  if(a==='add'){if(sel)openForm({status:sel>today()?'planned':'done',date:sel});}
+  else if(a==='close-day'){sel=null;renderCalendar();}
+  else if(a==='edit')openForm({id:id});
+  else if(a==='results')openForm({id:id,status:'done',focus:'#f-results'});
+  else if(a==='close-dlg')dlg.close();
+  else if(a==='goto')pick(b.dataset.date);
+  else if(a==='open-doc')openDoc(id);
+  else if(a==='new-doc'){if(needDb()){openDoc('new');const t=$('#d-title');if(t)t.focus();}}
+  else if(a==='save-doc')saveDoc();
+  else if(a==='discard-doc'){docDirty=false;docSel=null;renderDocs();}
+  else if(a==='del-doc'){if(arm(b)&&needDb()){const d=docSel;if(await w(db.doc('docs/'+d).delete())){docDirty=false;docSel=null;toast('Doc deleted.');renderDocs();}}}
+  else if(a==='insert-tpl'){const d=S.docs.find(x=>x.id===$('#f-tpl').value);if(!d){toast('Choose a doc to insert first.');return;}const t=$('#f-protocol');t.value=(t.value.trim()?t.value.replace(/\s+$/,'')+'\n\n':'')+str(d.body);t.focus();}
+  else if(a==='edit-proj'){const p=proj(id);if(!p)return;projEdit=id;projTouched=true;$('#proj-form-title').textContent='Edit project';$('#p-save').textContent='Save project';$('#p-cancel').hidden=false;const d=$('#p-delete');d.hidden=false;delete d.dataset.armed;d.textContent='Delete';$('#p-name').value=str(p.name);swatches(color(p.color).toLowerCase());$('#p-name').focus();}
+  else if(a==='del-proj'){if(projEdit&&arm(b)&&needDb()){if(await w(db.doc('projects/'+projEdit).delete())){resetProjForm();toast('Project deleted. Its experiments stay on the calendar without a tag.');}}}
+});
+
+/* ---------- data (demo: this browser only) ---------- */
+const KEY='duke-igem-demo-v1';
+function setStatus(kind){
+  const s=$('#status');
+  if(!kind){s.hidden=true;return;}
+  s.hidden=false;s.className='status bad';
+  s.textContent=kind==='nostore'?'This browser blocks local storage, so the demo works but nothing you add will survive a reload.'
+    :'Something went wrong loading the demo. Reload the page.';
+}
+let store={projects:{},experiments:{},docs:{}}, canStore=true;
+function load(){
+  let raw=null;
+  try{raw=localStorage.getItem(KEY);}catch(_){canStore=false;setStatus('nostore');}
+  if(raw){
+    try{
+      const d=JSON.parse(raw);
+      if(d&&typeof d==='object'){['projects','experiments','docs'].forEach(k=>{if(d[k]&&typeof d[k]==='object')store[k]=d[k];});return;}
+    }catch(_){}
+  }
+  store=seed();save();
+}
+function save(){
+  if(!canStore)return;
+  try{localStorage.setItem(KEY,JSON.stringify(store));}
+  catch(e){const err=new Error('full');err.code='quota_exceeded';throw err;}
+}
+const listeners=[];
+function emit(){listeners.forEach(f=>f());}
+function uid(){return 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function colOf(path){return path.split('/')[0];}
+function ref(colName,id){
+  return {
+    id:id,
+    set(data){return new Promise((res,rej)=>{try{store[colName][id]=JSON.parse(JSON.stringify(data));save();emit();res();}catch(e){rej(e);}});},
+    update(data){return new Promise((res,rej)=>{
+      const cur=store[colName][id];
+      if(!cur){const e=new Error('missing');e.code='invalid_argument';return rej(e);}
+      try{store[colName][id]=Object.assign({},cur,JSON.parse(JSON.stringify(data)));save();emit();res();}catch(e){rej(e);}});},
+    delete(){return new Promise((res,rej)=>{try{delete store[colName][id];save();emit();res();}catch(e){rej(e);}});}
+  };
+}
+db={
+  doc(path){const parts=path.split('/');return ref(parts[0],parts.slice(1).join('/'));},
+  collection(name){return{
+    doc(id){return ref(name,id||uid());},
+    onSnapshot(next){
+      const fire=()=>next({docs:Object.keys(store[name]).map(k=>({id:k,data:()=>store[name][k]})),metadata:{fromCache:false}});
+      listeners.push(fire);setTimeout(fire,0);return ()=>{};
+    }
+  };}
+};
+
+function seed(){
+  const d0=new Date();d0.setHours(0,0,0,0);
+  const day=n=>{const d=new Date(d0);d.setDate(d.getDate()+n);return ymd(d);};
+  const at=(n,h,m)=>{const d=new Date(d0);d.setDate(d.getDate()+n);d.setHours(h,m||0,0,0);return d.toISOString();};
+  const projects={
+    p1:{name:'Reporter construct',color:'#012169',createdAt:at(-28,9)},
+    p2:{name:'Cycle 1: promoter tuning',color:'#12a3a0',createdAt:at(-28,9,5)},
+    p3:{name:'Part characterization',color:'#e8702a',createdAt:at(-28,9,10)}
+  };
+  const experiments={}, docs={};
+  function add(id,o){
+    const done=o.status!=='planned';
+    experiments[id]={title:o.title,date:day(o.d),status:done?'done':'planned',projectId:o.p||'',person:o.who||'',
+      purpose:o.purpose||'',constructs:o.cons||[],materials:o.mat||'',results:done?(o.res||''):'',
+      createdAt:at(o.d,o.h||14,o.m||0),updatedAt:at(o.d,o.h||14,o.m||0)};
+    if(done)experiments[id].completedAt=experiments[id].createdAt;
+    if(o.proto)docs['exp-'+id]={title:o.title+' protocol',body:o.proto,kind:'protocol',experimentId:id,
+      createdAt:experiments[id].createdAt,updatedAt:experiments[id].createdAt};
+  }
+  add('x1',{d:-12,h:11,p:'p1',who:'Maya',title:'Transformation of reporter plasmid',
+    purpose:'Get clean single colonies of the reporter construct to use as a working stock.',
+    cons:['Reporter plasmid','Empty vector (negative control)'],
+    proto:'1. Thaw competent cells on ice.\n2. Add plasmid DNA, mix gently, keep on ice.\n3. Heat shock, then return to ice.\n4. Add recovery medium and shake at 37 C.\n5. Plate on selective medium and incubate overnight at 37 C.\nCheck the plates the next morning and note colony counts.',
+    res:'Plenty of well-separated colonies on the reporter plate and none on the no-DNA control, so the transformation worked. Picked four colonies for overnight cultures.'});
+  add('x2',{d:-11,h:10,p:'p1',who:'Jordan',title:'Miniprep of picked colonies',
+    purpose:'Isolate plasmid DNA from the four colonies so they can be checked by digest and sequencing.',
+    cons:['Colony 1','Colony 2','Colony 3','Colony 4'],
+    proto:'Follow the miniprep kit protocol in Docs. Elute in water and measure concentration and purity.',
+    res:'All four gave usable yields with good purity ratios. Colonies 1 and 3 had the highest concentration, so those went for sequencing.'});
+  add('x3',{d:-9,h:15,p:'p2',who:'Priya',title:'Assembly of promoter variants',
+    purpose:'Build a small set of promoter variants upstream of the reporter to compare expression strength.',
+    cons:['Strong promoter (reference)','Medium promoter','Weak promoter','Variant A','Variant B'],
+    proto:'Set up one assembly reaction per variant with equal molar amounts of each part.\nRun the thermocycler program for the assembly method, then transform into competent cells.\nPlate each variant separately and label clearly.',
+    res:'Colonies on all five plates. Background on the no-insert control was low, so the assembly looks clean. Picking two colonies per variant tomorrow.'});
+  add('x4',{d:-7,h:16,p:'p1',who:'Maya',title:'Sequencing check of reporter construct',
+    purpose:'Confirm the insert is correct before the construct is used in any downstream work.',
+    cons:['Colony 1','Colony 3'],
+    res:'Colony 3 matches the expected sequence. Colony 1 has a mismatch in the regulatory region, so it was discarded. Glycerol stock made from colony 3.'});
+  add('x5',{d:-4,h:10,p:'p3',who:'Alex',title:'Plate reader time course',
+    purpose:'Measure reporter output over time for each promoter variant to rank their strengths.',
+    cons:['Strong promoter','Medium promoter','Weak promoter','Variant A','Variant B','Untransformed control'],
+    proto:'1. Dilute overnight cultures into fresh medium and grow to early exponential phase.\n2. Load three replicate wells per variant in a black clear-bottom plate.\n3. Read optical density and fluorescence every 15 minutes for 6 hours at 37 C with shaking.\n4. Normalize fluorescence to optical density for each time point.',
+    res:'Clear separation between the strong, medium and weak references. Variant A sits between medium and strong; Variant B is close to background and may have an assembly error. Worth repeating Variant B from a fresh colony.'});
+  add('x6',{d:-1,h:13,p:'p2',who:'Priya',title:'Repeat of Variant B from fresh colony',
+    purpose:'Check whether the low Variant B signal was a one-off or a real property of the construct.',
+    cons:['Variant B colony 2','Variant A (comparison)'],
+    proto:'Same plate reader time course as before, with two variants and three replicates each.',
+    res:'Variant B was low again in the repeat, so the behavior looks real rather than a bad colony. Sending it for sequencing to see whether the promoter region is intact.'});
+  add('x7',{d:1,h:9,status:'planned',p:'p2',who:'Jordan',title:'Sequencing submission for Variant B',
+    purpose:'Find out whether the weak Variant B signal comes from a sequence error in the promoter region.',
+    cons:['Variant B colony 2'],
+    mat:'Sequencing tubes and primers from the shared box. Submit before the afternoon pickup.',
+    proto:'Dilute each sample to the concentration the sequencing service asks for.\nLabel tubes with the team prefix and the construct name.\nDrop off at the collection point before the deadline.'});
+  add('x8',{d:3,h:10,status:'planned',p:'p3',who:'Alex',title:'Replicate plate reader run',
+    purpose:'Collect a second full replicate of the promoter comparison so the data can be averaged.',
+    cons:['Strong promoter','Medium promoter','Weak promoter','Variant A'],
+    mat:'Start overnight cultures the evening before. Book the plate reader for the morning. Check there are enough clear-bottom plates.',
+    proto:'Repeat the plate reader time course exactly as run before, same timings and settings, so the two runs can be compared directly.'});
+  add('x9',{d:6,h:11,status:'planned',p:'p1',who:'Maya',title:'Growth curve of reporter strain',
+    purpose:'Check whether carrying the reporter construct slows growth compared with the empty vector.',
+    cons:['Reporter strain','Empty vector strain','Untransformed control'],
+    mat:'Fresh medium, three overnight cultures started the night before, plate reader booking.',
+    proto:'Dilute each overnight culture into fresh medium in triplicate.\nRead optical density every 10 minutes for 8 hours at 37 C.\nFit the exponential phase to get a growth rate for each strain.'});
+  docs.d1={title:'Miniprep SOP',kind:'doc',createdAt:at(-25,9),updatedAt:at(-25,9),
+    body:'Plasmid miniprep, kit protocol\n\nBefore you start\n- Check the wash buffer has had ethanol added.\n- Label tubes and elution tubes first; it is easy to lose track halfway.\n\nSteps\n1. Pellet the overnight culture and pour off the medium completely.\n2. Resuspend the pellet fully. No clumps should remain before you move on.\n3. Lyse, then neutralize promptly. Do not leave the lysis step running long.\n4. Centrifuge and load the cleared supernatant onto the column.\n5. Wash, then spin the empty column dry to remove residual ethanol.\n6. Elute in water or elution buffer. Let it sit on the column for a minute before the final spin for a better yield.\n\nAfter\n- Measure concentration and purity.\n- Record the yield in the experiment entry and store at -20 C.'};
+  docs.d2={title:'Plate reader settings',kind:'doc',createdAt:at(-20,15),updatedAt:at(-18,11),
+    body:'Standard settings for reporter assays\n\nPlate: black wall, clear bottom, 96 well.\nVolume: 200 uL per well, three replicates per condition.\nTemperature: 37 C with continuous shaking between reads.\nInterval: every 15 minutes for 6 hours unless the protocol says otherwise.\nReads: optical density at 600 nm, plus the fluorescence channel for the reporter.\n\nAlways include\n- A medium-only blank for background subtraction.\n- An untransformed control.\n- The empty vector, so leaky expression can be separated from real signal.\n\nAnalysis\nSubtract the blank, then divide fluorescence by optical density for each time point. Compare variants at the same growth stage, not the same clock time.'};
+  docs.d3={title:'Weekly lab checklist',kind:'doc',createdAt:at(-15,8),updatedAt:at(-6,17),
+    body:'Monday\n- Review what is scheduled this week and check everyone knows what they are assigned.\n- Start overnight cultures for anything running Tuesday morning.\n\nDuring the week\n- Log each experiment the same day it is run, while the details are fresh.\n- Photograph gels and plates before discarding them.\n\nFriday\n- Make sure every experiment from the week has results written in.\n- Restock tips, tubes and plates; note anything running low.\n- Tidy the bench and check the shared freezer boxes are labelled.'};
+  return {projects:projects,experiments:experiments,docs:docs};
+}
+
+function resetDemo(){
+  store=seed();
+  try{save();}catch(_){}
+  sel=null;docSel=null;docDirty=false;fProj='all';fPerson='';projEdit=null;projTouched=false;
+  const d=new Date();cur={y:d.getFullYear(),m:d.getMonth()};
+  emit();toast('Demo reset to the sample data.');
+}
+$('#demo-reset').addEventListener('click',ev=>{if(arm(ev.currentTarget))resetDemo();});
+
+function init(){
+  load();
+  db.collection('projects').onSnapshot(snap=>{S.projects=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).filter(p=>typeof p.name==='string');render();});
+  db.collection('experiments').onSnapshot(snap=>{S.exps=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).filter(e=>typeof e.title==='string'&&validDate(e.date));render();});
+  db.collection('docs').onSnapshot(snap=>{S.docs=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));render();});
+  render();
+}
+init();
+})();
+</script>
+</body>
+</html>
