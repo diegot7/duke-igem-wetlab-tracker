@@ -6,7 +6,7 @@
 <title>Duke iGEM Wet Lab Tracker (Demo)</title>
 <meta name="description" content="Demo of the Duke iGEM wet lab tracker: log and schedule experiments on a calendar, keep protocols, and export a PDF lab record.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,500;6..72,600&amp;display=swap" rel="stylesheet">
 <style>
 :root{
   /* layout: slim top bar with tabs; calendar grid left, selected-day notebook right; white paper, Duke blue ink */
@@ -137,29 +137,14 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
 .chk{display:flex;gap:9px;align-items:center;cursor:pointer}
 .chk input{width:16px;height:16px;accent-color:var(--duke)}
 
-/* experiment popup */
-dialog{position:fixed;border:0;border-radius:12px;padding:0;margin:0;width:420px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);color:var(--ink);background:var(--paper);box-shadow:0 18px 48px rgba(1,33,105,.22);flex-direction:column;overflow:hidden}
-dialog[open]{display:flex}
-dialog>form{display:flex;flex-direction:column;flex:1;min-height:0;width:100%}
-dialog::backdrop{background:rgba(1,33,105,.18)}
-.dlg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 16px 0}
-.dlg-head h2{font-size:19px}
-.dlg-head .mono{display:block;margin-top:1px}
-.iconbtn{border:1px solid transparent;background:none;border-radius:6px;width:28px;height:28px;flex:none;cursor:pointer;color:var(--muted);font-size:14px;line-height:1}
-.iconbtn:hover{background:var(--wash);color:var(--duke)}
-.dlg-body{padding:13px 16px;display:flex;flex-direction:column;gap:13px;overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;scrollbar-gutter:stable}
-.dlg-body,.day{scrollbar-width:thin;scrollbar-color:#b9c2d6 transparent}
-.dlg-body::-webkit-scrollbar,.day::-webkit-scrollbar{width:11px}
-.dlg-body::-webkit-scrollbar-track,.day::-webkit-scrollbar-track{background:transparent}
-.dlg-body::-webkit-scrollbar-thumb,.day::-webkit-scrollbar-thumb{background:#b9c2d6;border-radius:6px;border:3px solid var(--paper)}
-.dlg-body::-webkit-scrollbar-thumb:hover,.day::-webkit-scrollbar-thumb:hover{background:#8d99b8}
-.dlg-foot{display:flex;gap:8px;align-items:center;padding:11px 16px;border-top:1px solid var(--line);background:var(--wash);flex:none}
+/* dialog */
+dialog{border:0;border-radius:12px;padding:0;width:min(760px,calc(100vw - 32px));max-height:calc(100% - 32px);color:var(--ink);background:var(--paper);box-shadow:0 20px 60px rgba(1,33,105,.25)}
+dialog::backdrop{background:rgba(1,33,105,.35)}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px 0}
+.dlg-head h2{font-size:24px}
+.dlg-body{padding:16px 22px;display:flex;flex-direction:column;gap:16px}
+.dlg-foot{display:flex;gap:8px;align-items:center;padding:14px 22px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper);flex-wrap:wrap}
 .dlg-foot .spacer{flex:1}
-.dlg-confirm{padding:13px 16px;border-top:1px solid var(--line);background:var(--wash);display:flex;flex-direction:column;gap:9px;flex:none}
-.dlg-confirm p{margin:0;font-weight:500}
-.err{margin:0;color:var(--danger);font-size:13px}
-@keyframes popin{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:no-preference){dialog[open]{animation:popin .12s ease-out}}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px;align-self:flex-start}
 .seg label{padding:6px 14px;border-radius:5px;cursor:pointer;font-weight:500;color:var(--muted)}
 .seg input{position:absolute;opacity:0;pointer-events:none}
@@ -171,7 +156,7 @@ dialog::backdrop{background:rgba(1,33,105,.18)}
 fieldset{border:1px solid var(--line);border-radius:8px;padding:12px 14px 14px;margin:0;min-width:0}
 legend{font-size:13px;font-weight:500;color:var(--duke);padding:0 6px}
 legend .mono{margin-left:6px}
-.cons-list{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.cons-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cons{display:flex;align-items:center;gap:8px}
 .cons span{font-family:var(--mono);font-size:12px;color:var(--muted);width:18px;text-align:right;flex:none}
 .tpl{display:flex;gap:8px;align-items:center}
@@ -245,7 +230,7 @@ legend .mono{margin-left:6px}
   </nav>
 </header>
 <div class="demo-bar"><span>This is a demo with sample data. Anything you add stays in this browser only and is never sent anywhere.</span><button class="btn small" id="demo-reset" data-label="Reset demo" data-confirm="Click again to reset">Reset demo</button></div>
-<div class="status" id="status" role="status" hidden></div>
+<div class="status" id="status" role="status" hidden=""></div>
 
 <main>
   <!-- CALENDAR -->
@@ -258,9 +243,9 @@ legend .mono{margin-left:6px}
         </div>
         <form class="proj-form" id="proj-form">
           <h3 id="proj-form-title">New project</h3>
-          <label class="f">Name<input type="text" id="p-name" maxlength="80" required placeholder="e.g. DBTL cycle 2"></label>
+          <label class="f">Name<input type="text" id="p-name" maxlength="80" required="" placeholder="e.g. DBTL cycle 2"></label>
           <div class="f" role="group" aria-label="Color"><span style="font-size:13px;font-weight:500;color:var(--duke)">Color on the calendar</span><div class="swatches" id="p-colors"></div></div>
-          <div class="row"><button class="btn primary small" type="submit" id="p-save">Create project</button><button class="btn small" type="button" id="p-cancel" hidden>Cancel</button><button class="btn small danger" type="button" id="p-delete" data-act="del-proj" data-label="Delete" hidden>Delete</button></div>
+          <div class="row"><button class="btn primary small" type="submit" id="p-save">Create project</button><button class="btn small" type="button" id="p-cancel" hidden="">Cancel</button><button class="btn small danger" type="button" id="p-delete" data-act="del-proj" data-label="Delete" hidden="">Delete</button></div>
         </form>
         <div id="side-lists"></div>
       </aside>
@@ -281,7 +266,7 @@ legend .mono{margin-left:6px}
   </section>
 
   <!-- DOCS -->
-  <section id="view-docs" hidden>
+  <section id="view-docs" hidden="">
     <div class="docs-layout">
       <div class="doc-list">
         <button class="btn primary" data-act="new-doc">New doc</button>
@@ -293,7 +278,7 @@ legend .mono{margin-left:6px}
   </section>
 
   <!-- EXPORT -->
-  <section id="view-export" hidden>
+  <section id="view-export" hidden="">
     <div class="export">
       <h2>Export experiments</h2>
       <p>Download one PDF with every experiment in chronological order.</p>
@@ -302,8 +287,8 @@ legend .mono{margin-left:6px}
         <label class="f">To <small>Leave empty for the last experiment</small><input type="date" id="x-to"></label>
       </div>
       <label class="f">Project<select id="x-proj"></select></label>
-      <label class="chk"><input type="checkbox" id="x-planned" checked> Include scheduled experiments</label>
-      <label class="chk"><input type="checkbox" id="x-proto" checked> Include full protocols</label>
+      <label class="chk"><input type="checkbox" id="x-planned" checked=""> Include scheduled experiments</label>
+      <label class="chk"><input type="checkbox" id="x-proto" checked=""> Include full protocols</label>
       <div class="row"><button class="btn primary" id="x-go">Download PDF</button><span class="mono" id="x-count"></span></div>
     </div>
   </section>
@@ -311,23 +296,23 @@ legend .mono{margin-left:6px}
 
 <!-- EXPERIMENT FORM -->
 <dialog id="dlg" aria-labelledby="dlg-title">
-  <form id="exp-form" novalidate>
-    <div class="dlg-head"><div style="flex:1;min-width:0"><h2 id="dlg-title">Log experiment</h2><span class="mono" id="dlg-date"></span></div><button class="iconbtn" type="button" data-act="close-dlg" aria-label="Close without saving">&#10005;</button></div>
+  <form id="exp-form" novalidate="">
+    <div class="dlg-head"><h2 id="dlg-title">Log experiment</h2><button class="btn small" type="button" data-act="close-dlg" aria-label="Close">Close</button></div>
     <div class="dlg-body">
       <div class="seg" role="radiogroup" aria-label="Entry type">
         <label><input type="radio" name="mode" id="m-done" value="done"><span>Log completed experiment</span></label>
         <label><input type="radio" name="mode" id="m-planned" value="planned"><span>Schedule for later</span></label>
       </div>
-      <div class="mono" id="mode-hint" hidden>This date is in the future, so the experiment can only be scheduled. Log results once the day arrives.</div>
-      <label class="f">Experiment title<input type="text" id="f-title" maxlength="140" required placeholder="e.g. Gibson assembly of pT7-sfGFP"></label>
+      <div class="mono" id="mode-hint" hidden="">This date is in the future, so the experiment can only be scheduled. Log results once the day arrives.</div>
+      <label class="f">Experiment title<input type="text" id="f-title" maxlength="140" required="" placeholder="e.g. Gibson assembly of pT7-sfGFP"></label>
       <div class="two">
-        <label class="f">Date<input type="date" id="f-date" required></label>
+        <label class="f">Date<input type="date" id="f-date" required=""></label>
         <label class="f"><span id="person-label">Conducted by</span><input type="text" id="f-person" maxlength="120" list="people" placeholder="Name, or several separated by commas"></label>
       </div>
       <datalist id="people"></datalist>
       <div class="two">
         <label class="f">Project<select id="f-project"></select></label>
-        <label class="f" id="newproj-wrap" hidden>New project name<input type="text" id="f-newproj" maxlength="80" placeholder="Created when you save"></label>
+        <label class="f" id="newproj-wrap" hidden="">New project name<input type="text" id="f-newproj" maxlength="80" placeholder="Created when you save"></label>
       </div>
       <label class="f">Purpose<textarea id="f-purpose" maxlength="4000" placeholder="What question does this experiment answer?"></textarea></label>
       <fieldset>
@@ -343,17 +328,13 @@ legend .mono{margin-left:6px}
       </fieldset>
       <label class="f only-planned">Materials and prep <small>Reagents to order or thaw, cultures to start the day before, equipment to book</small><textarea id="f-materials" maxlength="4000"></textarea></label>
       <label class="f only-done">Results and initial analysis<textarea id="f-results" maxlength="20000" style="min-height:120px" placeholder="What happened? Gel bands, colony counts, readouts, what to repeat or change."></textarea></label>
-      <p class="err" id="f-err" role="alert" aria-live="polite" hidden></p>
       <div class="mono" id="f-stamp"></div>
     </div>
     <div class="dlg-foot">
       <button class="btn danger" type="button" id="f-delete" data-label="Delete">Delete</button>
       <span class="spacer"></span>
+      <button class="btn" type="button" data-act="close-dlg">Cancel</button>
       <button class="btn primary" type="submit" id="f-save">Save experiment</button>
-    </div>
-    <div class="dlg-confirm" id="dlg-confirm" hidden>
-      <p>Discard this experiment?</p>
-      <div class="row"><button class="btn small" type="button" data-act="dlg-keep">Keep editing</button><button class="btn small danger" type="button" data-act="dlg-discard">Discard</button></div>
     </div>
   </form>
 </dialog>
@@ -452,12 +433,11 @@ function renderCalendar(){
     const d=new Date(cur.y,cur.m,1-off+i), k=ymd(d), list=(by[k]||[]).slice().sort(sortExp);
     const cls='cell'+(d.getMonth()!==cur.m?' out':'')+(k===t?' today':'')+(k===sel?' sel':'');
     h+='<div class="'+cls+'" data-date="'+k+'" role="button" tabindex="0" aria-label="'+esc(fmtDay(k))+', '+list.length+' experiment'+(list.length===1?'':'s')+'"><span class="num">'+d.getDate()+'</span><div class="chips">';
-    list.slice(0,3).forEach(e=>{h+='<span class="chip '+(e.status==='done'?'done':'planned')+'" data-exp="'+esc(e.id)+'" style="--c:'+projColor(e.projectId)+'" title="'+esc(e.title)+'">'+esc(e.title)+'</span>';});
+    list.slice(0,3).forEach(e=>{h+='<span class="chip '+(e.status==='done'?'done':'planned')+'" style="--c:'+projColor(e.projectId)+'" title="'+esc(e.title)+'">'+esc(e.title)+'</span>';});
     if(list.length>3)h+='<span class="more">+'+(list.length-3)+' more</span>';
     h+='</div></div>';
   }
   setHTML($('#grid'),h);
-  if(dlg.open&&dlgCell&&!dlgCell.isConnected){dlgCell=$('.cell[data-date="'+sel+'"]');if(dlgCell)dlgCell.setAttribute('aria-expanded','true');}
   renderDay();
 }
 function sortExp(a,b){return (a.status==='done'?0:1)-(b.status==='done'?0:1)||str(a.createdAt).localeCompare(str(b.createdAt));}
@@ -478,7 +458,7 @@ function card(e){
   if(done&&str(e.results).trim())h+='<div><dt>Results and initial analysis</dt><dd>'+esc(e.results)+'</dd></div>';
   h+='</dl><div class="row">';
   if(!done&&e.date<=today())h+='<button class="btn small primary" data-act="results" data-id="'+esc(e.id)+'">Mark done and log results</button>';
-  h+='<button class="btn small" data-act="edit" data-id="'+esc(e.id)+'">Edit</button>';
+  h+='<button class="btn small" data-act="edit" data-id="'+esc(e.id)+'">Expand</button>';
   if(proto)h+='<button class="btn small" data-act="open-doc" data-id="'+esc(proto.id)+'">Open protocol</button>';
   h+='</div></article>';
   return h;
@@ -486,27 +466,16 @@ function card(e){
 function renderDay(){
   const t=today(), future=sel>t, list=shown().filter(e=>e.date===sel).sort(sortExp);
   let h='<div class="mono">'+(sel===t?'Today':sel<t?'Past · '+parse(sel).getFullYear():'Upcoming · '+parse(sel).getFullYear())+'</div><h2>'+esc(fmtDay(sel))+'</h2><div class="day-actions">';
-  h+='</div>';
+  h+='<button class="btn primary" data-act="add">'+(future?'Schedule experiment':'Log experiment')+'</button></div>';
   h+=list.length?list.map(card).join(''):'<p class="empty">'+(future?'Nothing scheduled for this day yet.':'Nothing logged for this day yet. You can switch to scheduling inside the form.')+'</p>';
   setHTML($('#day'),h);
 }
-function pick(date,jump){
-  sel=date;
-  if(jump){const d=parse(date);cur={y:d.getFullYear(),m:d.getMonth()};}
+function pick(date){
+  sel=date;const d=parse(date);cur={y:d.getFullYear(),m:d.getMonth()};
   if(view()!=='calendar'){location.hash='calendar';}else renderCalendar();
 }
-$('#grid').addEventListener('click',e=>{
-  const c=e.target.closest('.cell');if(!c)return;
-  const chip=e.target.closest('.chip');
-  pick(c.dataset.date);
-  const cell=$('.cell.sel')||c;
-  if(chip&&chip.dataset.exp)openForm({id:chip.dataset.exp,cell:cell});
-  else openForm({status:c.dataset.date>today()?'planned':'done',date:c.dataset.date,cell:cell});
-});
-$('#grid').addEventListener('keydown',e=>{
-  if((e.key!=='Enter'&&e.key!==' ')||!e.target.classList.contains('cell'))return;
-  e.preventDefault();const d=e.target.dataset.date;pick(d);openForm({status:d>today()?'planned':'done',date:d,cell:$('.cell.sel')});
-});
+$('#grid').addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c)return;pick(c.dataset.date);if(window.innerWidth<=1020)$('#day').scrollIntoView({block:'nearest'});});
+$('#grid').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('cell')){e.preventDefault();pick(e.target.dataset.date);const n=$('.cell.sel');if(n)n.focus();}});
 const calm=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function goMonth(delta){
   const wrap=$('.grid-wrap'), grid=$('#grid'), d=new Date(cur.y,cur.m+delta,1);
@@ -527,39 +496,8 @@ $('#filters').addEventListener('change',e=>{if(e.target.id==='f-who'){fPerson=e.
 
 /* ---------- experiment form ---------- */
 const dlg=$('#dlg'), cons=$('#cons');
-let dlgCell=null;
-function placeDlg(){
-  const vw=window.innerWidth, vh=window.innerHeight, w=dlg.offsetWidth, h=dlg.offsetHeight, gap=8;
-  let left, top;
-  if(vw<=760||!dlgCell||!dlgCell.isConnected){left=(vw-w)/2;top=Math.max(16,(vh-h)/2);}
-  else{
-    const r=dlgCell.getBoundingClientRect();
-    left=Math.max(16,Math.min(r.left+r.width/2-w/2,vw-w-16));
-    top=r.bottom+gap;
-    if(top+h>vh-16)top=r.top-h-gap;
-    if(top<16)top=Math.max(16,(vh-h)/2);
-  }
-  dlg.style.left=Math.round(left)+'px';dlg.style.top=Math.round(top)+'px';
-}
-function dlgTryClose(){
-  if(!F.id&&$('#f-title').value.trim()&&$('#dlg-confirm').hidden){
-    $('#dlg-confirm').hidden=false;$('.dlg-foot').hidden=true;placeDlg();$('[data-act="dlg-keep"]').focus();return;
-  }
-  dlgClose();
-}
-function dlgClose(){
-  dlg.close();
-  document.querySelectorAll('.cell[aria-expanded]').forEach(c=>c.removeAttribute('aria-expanded'));
-  const c=dlgCell;dlgCell=null;
-  if(c&&c.isConnected)c.focus();
-}
-dlg.addEventListener('cancel',e=>{e.preventDefault();dlgTryClose();});
-dlg.addEventListener('click',e=>{if(e.target===dlg)dlgTryClose();});
-window.addEventListener('resize',()=>{if(dlg.open)placeDlg();});
-
 function mode(){return $('#m-planned').checked?'planned':'done';}
 function applyMode(){
-  if(dlg.open)setTimeout(placeDlg,0);
   const dv=$('#f-date').value, fut=validDate(dv)&&dv>today();
   $('#m-done').disabled=fut;$('#mode-hint').hidden=!fut;
   if(fut)$('#m-planned').checked=true;
@@ -581,7 +519,6 @@ cons.addEventListener('input',()=>{const ins=[...cons.querySelectorAll('input')]
 
 function openForm(o){
   if(!needDb())return;
-  dlgCell=o.cell||null;
   const e=o.id?S.exps.find(x=>x.id===o.id):null;
   F={id:e?e.id:null};
   const st=o.status||(e?(e.status==='done'?'done':'planned'):'done');
@@ -602,27 +539,21 @@ function openForm(o){
   const tpl=S.docs.filter(d=>str(d.body).trim()&&(!e||d.id!=='exp-'+e.id)).sort((a,b)=>(a.kind==='protocol'?1:0)-(b.kind==='protocol'?1:0)||str(a.title).localeCompare(str(b.title)));
   $('#f-tpl').innerHTML='<option value="">'+(tpl.length?'Start from a saved doc or past protocol…':'No saved docs yet: write the protocol below')+'</option>'+tpl.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.title||'Untitled')+'</option>').join('');
   $('#people').innerHTML=allPeople().map(p=>'<option value="'+esc(p)+'">').join('');
-  $('#f-err').hidden=true;$('#dlg-confirm').hidden=true;$('.dlg-foot').hidden=false;
-  $('#dlg-date').textContent=fmtDay($('#f-date').value)+' '+$('#f-date').value.slice(0,4);
   $('#f-stamp').textContent=e?'Added '+fmtStamp(e.createdAt)+(e.updatedAt&&e.updatedAt!==e.createdAt?' · edited '+fmtStamp(e.updatedAt):''):'Time added is recorded automatically when you save.';
   const del=$('#f-delete');del.hidden=!e;delete del.dataset.armed;del.textContent='Delete';
   applyMode();
   if(!dlg.open)dlg.showModal();
-  placeDlg();
-  if(dlgCell)dlgCell.setAttribute('aria-expanded','true');
   (o.focus?$(o.focus):$('#f-title')).focus();
 }
 $('#m-done').onchange=$('#m-planned').onchange=applyMode;
-$('#f-date').addEventListener('change',()=>{applyMode();if(validDate($('#f-date').value))$('#dlg-date').textContent=fmtDay($('#f-date').value)+' '+$('#f-date').value.slice(0,4);});$('#f-date').addEventListener('input',applyMode);
+$('#f-date').addEventListener('change',applyMode);$('#f-date').addEventListener('input',applyMode);
 $('#f-project').addEventListener('change',()=>{const n=$('#f-project').value==='__new';$('#newproj-wrap').hidden=!n;if(n)$('#f-newproj').focus();});
 
 $('#exp-form').addEventListener('submit',async ev=>{
   ev.preventDefault();
   if(!needDb())return;
   const title=$('#f-title').value.trim(), date=$('#f-date').value;
-  const er=$('#f-err');
-  if(!title){er.textContent='Add a title so people know what this is.';er.hidden=false;placeDlg();$('#f-title').focus();return;}
-  er.hidden=true;
+  if(!title){toast('Give the experiment a title.');$('#f-title').focus();return;}
   if(!validDate(date)){toast('Pick a date.');$('#f-date').focus();return;}
   applyMode();
   const btn=$('#f-save');btn.disabled=true;
@@ -655,7 +586,7 @@ $('#exp-form').addEventListener('submit',async ev=>{
       else if(str(pd.body)!==body)await w(pref.update({body:body,updatedAt:now}));
     }else if(pd){await w(pref.delete());}
     if(status==='done'&&person&&!old){try{localStorage.setItem('wetlab-name',person);}catch(_){}}
-    dlgClose();
+    dlg.close();
     toast(old?'Changes saved.':status==='done'?'Experiment logged.':'Experiment scheduled.');
     pick(date);
   }finally{btn.disabled=false;}
@@ -664,7 +595,7 @@ $('#f-delete').addEventListener('click',async ev=>{
   if(!F.id||!arm(ev.currentTarget))return;
   if(!await w(db.doc('experiments/'+F.id).delete()))return;
   if(S.docs.some(d=>d.id==='exp-'+F.id))await w(db.doc('docs/exp-'+F.id).delete());
-  dlgClose();toast('Experiment deleted.');
+  dlg.close();toast('Experiment deleted.');
 });
 
 /* ---------- docs ---------- */
@@ -854,12 +785,11 @@ $('#x-go').addEventListener('click',exportPdf);
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act, id=b.dataset.id;
-  if(a==='edit')openForm({id:id});
+  if(a==='add')openForm({status:sel>today()?'planned':'done',date:sel});
+  else if(a==='edit')openForm({id:id});
   else if(a==='results')openForm({id:id,status:'done',focus:'#f-results'});
-  else if(a==='close-dlg')dlgTryClose();
-  else if(a==='dlg-discard')dlgClose();
-  else if(a==='dlg-keep'){$('#dlg-confirm').hidden=true;$('.dlg-foot').hidden=false;placeDlg();$('#f-title').focus();}
-  else if(a==='goto')pick(b.dataset.date,true);
+  else if(a==='close-dlg')dlg.close();
+  else if(a==='goto')pick(b.dataset.date);
   else if(a==='open-doc')openDoc(id);
   else if(a==='new-doc'){if(needDb()){openDoc('new');const t=$('#d-title');if(t)t.focus();}}
   else if(a==='save-doc')saveDoc();
@@ -1013,5 +943,5 @@ function init(){
 init();
 })();
 </script>
-</body>
-</html>
+
+</body></html>
