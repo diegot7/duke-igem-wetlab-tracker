@@ -61,8 +61,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--royal);outline-o
 textarea{resize:vertical;min-height:84px;line-height:1.5}
 
 /* calendar */
-.cal-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px;align-items:start}
-.cal-layout.has-day{grid-template-columns:250px minmax(0,1fr) 360px}
+.cal-layout{display:grid;grid-template-columns:250px minmax(0,1fr) 360px;gap:28px;align-items:start}
 .cal-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .cal-bar h2{font-size:28px;min-width:230px;letter-spacing:-.01em}
 .cal-bar .spacer{flex:1}
@@ -73,6 +72,8 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
 .filters select{width:auto;padding:4px 8px;font-size:13px;border-radius:999px}
 .dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:0 0 6px}
 .dow span{padding-left:8px}
+.grid-wrap{position:relative;overflow:hidden}
+.grid.ghost{position:absolute;inset:0;pointer-events:none}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
 .cell{min-height:112px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px;background:var(--paper);min-width:0}
 .cell:hover{background:var(--wash)}
@@ -190,10 +191,11 @@ legend .mono{margin-left:6px}
 .proj h3{font-family:var(--body);font-size:16px;color:var(--ink);overflow-wrap:anywhere}
 .proj p{margin:0;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;max-width:65ch}
 
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--duke);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;max-width:calc(100vw - 32px);z-index:50}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,10px);opacity:0;visibility:hidden;background:var(--duke);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;max-width:calc(100vw - 32px);z-index:50;transition:opacity .24s ease,transform .24s ease,visibility 0s linear .24s}
+.toast.show{opacity:1;transform:translate(-50%,0);visibility:visible;transition:opacity .16s ease,transform .16s ease,visibility 0s}
 
 @media (max-width:1020px){
-  .cal-layout,.cal-layout.has-day,.docs-layout{grid-template-columns:minmax(0,1fr)}
+  .cal-layout,.docs-layout{grid-template-columns:minmax(0,1fr)}
   .cal-main{order:1}.day{order:2}.side{order:3}
   .day{position:static;max-height:none}
 }
@@ -209,6 +211,9 @@ legend .mono{margin-left:6px}
   .more{display:none}
   .dow span{padding:0;text-align:center}
   .two,.cons-list{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  .toast,.toast.show{transition:opacity .01s linear,transform .01s linear,visibility 0s}
 }
 @media (prefers-reduced-motion:no-preference){
   .btn,.cell,.tabs a,.fchip{transition:background-color .12s,border-color .12s}
@@ -254,9 +259,9 @@ legend .mono{margin-left:6px}
           <div class="filters" id="filters" style="margin:0"></div>
         </div>
         <div class="dow" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-        <div class="grid" id="grid"></div>
+        <div class="grid-wrap"><div class="grid" id="grid"></div></div>
       </div>
-      <aside class="day" id="day" aria-live="polite" hidden></aside>
+      <aside class="day" id="day" aria-live="polite"></aside>
     </div>
   </section>
 
@@ -333,7 +338,7 @@ legend .mono{margin-left:6px}
     </div>
   </form>
 </dialog>
-<div class="toast" id="toast" role="alert" hidden></div>
+<div class="toast" id="toast" role="alert"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
@@ -364,11 +369,16 @@ const isLate=e=>e.status!=='done'&&e.date<today();
 
 /* ---------- view state ---------- */
 const n0=new Date();
-let cur={y:n0.getFullYear(),m:n0.getMonth()}, sel=null, fProj='all', fPerson='', projTouched=false;
+let cur={y:n0.getFullYear(),m:n0.getMonth()}, sel=today(), fProj='all', fPerson='', projTouched=false;
 let docSel=null, docLoaded=undefined, docDirty=false, projEdit=null;
 let F={id:null};
 
-function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{t.hidden=true;},4200);}
+function setHTML(el,html){if(el.__h!==html){el.__h=html;el.innerHTML=html;}}
+function toast(msg){
+  const t=$('#toast');clearTimeout(toast.hideT);clearTimeout(toast.swapT);
+  const show=()=>{t.textContent=msg;t.classList.add('show');toast.hideT=setTimeout(()=>t.classList.remove('show'),4200);};
+  if(t.classList.contains('show')){t.classList.remove('show');toast.swapT=setTimeout(show,250);}else show();
+}
 async function w(promise){
   try{await promise;return true;}
   catch(e){
@@ -412,12 +422,12 @@ function renderCalendar(){
   $('#cal-title').textContent=new Date(cur.y,cur.m,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   if(fProj!=='all'&&fProj!=='none'&&!proj(fProj))fProj='all';
   const ppl=allPeople();
-  $('#filters').innerHTML=ppl.length?'<select id="f-who" aria-label="Filter by person"><option value="">Everyone</option>'+ppl.map(p=>'<option'+(p.toLowerCase()===fPerson.toLowerCase()?' selected':'')+'>'+esc(p)+'</option>').join('')+'</select>':'';
+  setHTML($('#filters'),ppl.length?'<select id="f-who" aria-label="Filter by person"><option value="">Everyone</option>'+ppl.map(p=>'<option'+(p.toLowerCase()===fPerson.toLowerCase()?' selected':'')+'>'+esc(p)+'</option>').join('')+'</select>':'');
   renderProjects();
   // grid
   const by={};shown().forEach(e=>{(by[e.date]=by[e.date]||[]).push(e);});
   const first=new Date(cur.y,cur.m,1), off=(first.getDay()+6)%7, dim=new Date(cur.y,cur.m+1,0).getDate();
-  const cells=Math.ceil((off+dim)/7)*7, t=today();
+  const cells=42, t=today();
   let h='';
   for(let i=0;i<cells;i++){
     const d=new Date(cur.y,cur.m,1-off+i), k=ymd(d), list=(by[k]||[]).slice().sort(sortExp);
@@ -427,7 +437,7 @@ function renderCalendar(){
     if(list.length>3)h+='<span class="more">+'+(list.length-3)+' more</span>';
     h+='</div></div>';
   }
-  $('#grid').innerHTML=h;
+  setHTML($('#grid'),h);
   renderDay();
 }
 function sortExp(a,b){return (a.status==='done'?0:1)-(b.status==='done'?0:1)||str(a.createdAt).localeCompare(str(b.createdAt));}
@@ -454,15 +464,11 @@ function card(e){
   return h;
 }
 function renderDay(){
-  const day=$('#day');
-  $('#cal-layout').classList.toggle('has-day',!!sel);
-  day.hidden=!sel;
-  if(!sel){day.innerHTML='';return;}
   const t=today(), future=sel>t, list=shown().filter(e=>e.date===sel).sort(sortExp);
-  let h='<div class="row"><span class="mono" style="flex:1">'+(sel===t?'Today':parse(sel).getFullYear())+'</span><button class="btn small" data-act="close-day">Close</button></div><h2>'+esc(fmtDay(sel))+'</h2><div class="day-actions">';
+  let h='<div class="mono">'+(sel===t?'Today':sel<t?'Past · '+parse(sel).getFullYear():'Upcoming · '+parse(sel).getFullYear())+'</div><h2>'+esc(fmtDay(sel))+'</h2><div class="day-actions">';
   h+='<button class="btn primary" data-act="add">'+(future?'Schedule experiment':'Log experiment')+'</button></div>';
   h+=list.length?list.map(card).join(''):'<p class="empty">'+(future?'Nothing scheduled for this day yet.':'Nothing logged for this day yet. You can switch to scheduling inside the form.')+'</p>';
-  day.innerHTML=h;
+  setHTML($('#day'),h);
 }
 function pick(date){
   sel=date;const d=parse(date);cur={y:d.getFullYear(),m:d.getMonth()};
@@ -470,9 +476,21 @@ function pick(date){
 }
 $('#grid').addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c)return;pick(c.dataset.date);if(window.innerWidth<=1020)$('#day').scrollIntoView({block:'nearest'});});
 $('#grid').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('cell')){e.preventDefault();pick(e.target.dataset.date);const n=$('.cell.sel');if(n)n.focus();}});
-$('#prev').onclick=()=>{const d=new Date(cur.y,cur.m-1,1);cur={y:d.getFullYear(),m:d.getMonth()};renderCalendar();};
-$('#next').onclick=()=>{const d=new Date(cur.y,cur.m+1,1);cur={y:d.getFullYear(),m:d.getMonth()};renderCalendar();};
-$('#todaybtn').onclick=()=>{const d=new Date();cur={y:d.getFullYear(),m:d.getMonth()};renderCalendar();};
+const calm=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function goMonth(delta){
+  const wrap=$('.grid-wrap'), grid=$('#grid'), d=new Date(cur.y,cur.m+delta,1);
+  const paint=()=>{cur={y:d.getFullYear(),m:d.getMonth()};renderCalendar();};
+  wrap.querySelectorAll('.ghost').forEach(g=>g.remove());
+  if(calm()||!grid.animate){paint();return;}
+  const ghost=grid.cloneNode(true);ghost.removeAttribute('id');ghost.classList.add('ghost');wrap.appendChild(ghost);
+  paint();
+  const k=delta>0?1:-1, o={duration:210,easing:'cubic-bezier(.22,.61,.36,1)'};
+  ghost.animate([{transform:'translateX(0)',opacity:1},{transform:'translateX('+(-32*k)+'%)',opacity:0}],o).onfinish=()=>ghost.remove();
+  grid.animate([{transform:'translateX('+(32*k)+'%)',opacity:0},{transform:'translateX(0)',opacity:1}],o);
+}
+$('#prev').onclick=()=>goMonth(-1);
+$('#next').onclick=()=>goMonth(1);
+$('#todaybtn').onclick=()=>{const d=new Date(), delta=(d.getFullYear()-cur.y)*12+(d.getMonth()-cur.m);sel=today();if(delta)goMonth(delta);else renderCalendar();};
 $('#proj-items').addEventListener('click',e=>{const b=e.target.closest('[data-proj]');if(b){fProj=b.dataset.proj;renderCalendar();}});
 $('#filters').addEventListener('change',e=>{if(e.target.id==='f-who'){fPerson=e.target.value;renderCalendar();}});
 
@@ -591,7 +609,7 @@ function renderDocs(){
   h+=gen.length?gen.map(d=>item(d,'Edited '+fmtStamp(d.updatedAt))).join(''):'<p class="empty" style="padding:0">'+(q?'No matches.':'Reusable SOPs, buffer recipes and notes go here.')+'</p>';
   h+='<h3>Experiment protocols</h3>';
   h+=pro.length?pro.map(x=>item(x.d,x.e?fmtShort(x.e.date)+' '+parse(x.e.date).getFullYear()+(x.e.status==='done'?'':' · planned'):'Experiment removed',x.e?projColor(x.e.projectId):GREY)).join(''):'<p class="empty" style="padding:0">'+(q?'No matches.':'Protocols written in an experiment appear here automatically.')+'</p>';
-  $('#doc-items').innerHTML=h+'</div>';
+  setHTML($('#doc-items'),h+'</div>');
   if(docSel&&docSel!=='new'&&!S.docs.some(d=>d.id===docSel)&&!docDirty){docSel=null;}
   if(docLoaded!==docSel||!docDirty)loadDoc();
 }
@@ -647,12 +665,12 @@ function renderProjects(){
   const un=S.exps.filter(e=>!proj(e.projectId)).length;
   if(list.length&&un)h+=row('none','No project',GREY,un,false);
   if(!list.length)h+='<p class="empty" style="padding:6px 8px 0">No projects yet. Create one below; its experiments take its color.</p>';
-  $('#proj-items').innerHTML=h;
+  setHTML($('#proj-items'),h);
   const t=today(), all=shown();
   const late=all.filter(isLate).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,6);
   const next=all.filter(e=>e.status!=='done'&&e.date>=t).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,6);
   const up=e=>'<button class="up" data-act="goto" data-date="'+e.date+'" style="--c:'+projColor(e.projectId)+'"><i></i><b>'+esc(e.title)+'<br><span class="mono">'+esc(fmtShort(e.date))+(people(e).length?' · '+esc(people(e).join(', ')):'')+'</span></b></button>';
-  $('#side-lists').innerHTML=(late.length?'<div class="sub"><h3>Needs results</h3>'+late.map(up).join('')+'</div>':'')+(next.length?'<div class="sub" style="margin-top:16px"><h3>Coming up</h3>'+next.map(up).join('')+'</div>':'');
+  setHTML($('#side-lists'),(late.length?'<div class="sub"><h3>Needs results</h3>'+late.map(up).join('')+'</div>':'')+(next.length?'<div class="sub" style="margin-top:16px"><h3>Coming up</h3>'+next.map(up).join('')+'</div>':''));
 }
 $('#proj-form').addEventListener('input',()=>{projTouched=true;});
 $('#proj-form').addEventListener('submit',async ev=>{
@@ -767,8 +785,7 @@ $('#x-go').addEventListener('click',exportPdf);
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act, id=b.dataset.id;
-  if(a==='add'){if(sel)openForm({status:sel>today()?'planned':'done',date:sel});}
-  else if(a==='close-day'){sel=null;renderCalendar();}
+  if(a==='add')openForm({status:sel>today()?'planned':'done',date:sel});
   else if(a==='edit')openForm({id:id});
   else if(a==='results')openForm({id:id,status:'done',focus:'#f-results'});
   else if(a==='close-dlg')dlg.close();
@@ -910,7 +927,7 @@ function seed(){
 function resetDemo(){
   store=seed();
   try{save();}catch(_){}
-  sel=null;docSel=null;docDirty=false;fProj='all';fPerson='';projEdit=null;projTouched=false;
+  sel=today();docSel=null;docDirty=false;fProj='all';fPerson='';projEdit=null;projTouched=false;
   const d=new Date();cur={y:d.getFullYear(),m:d.getMonth()};
   emit();toast('Demo reset to the sample data.');
 }
